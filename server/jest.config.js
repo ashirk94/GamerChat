@@ -1,8 +1,9 @@
 export default {
 	testEnvironment: "node",
+	testPathIgnorePatterns: ["/node_modules/", "<rootDir>/dist/"],
 	setupFiles: ["dotenv/config"],
 	transform: {
-		"^.+\\.jsx?$": "babel-jest"
+		"^.+\\.[jt]sx?$": "babel-jest"
 	},
 	moduleNameMapper: {
 		"^(\\.{1,2}/.*)\\.js$": "$1"
