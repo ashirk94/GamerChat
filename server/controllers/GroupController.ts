@@ -1,85 +1,98 @@
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 import type { Request, Response } from "express";
 import Group from "../models/GroupModel.js";
 import User from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
+import { requireString } from "../utils/validation.js";
+
+// All routes here run behind `protect`. Only members of a group may see or change it.
 
 interface CreateGroupBody {
-	name: string;
-	userIds: string[];
+	name?: unknown;
+	userIds?: unknown;
 }
 
 interface AddUserBody {
-	userId: string;
+	userId?: unknown;
 }
 
 interface SendGroupMessageBody {
-	message: string;
-	sender: string;
+	message?: unknown;
 }
 
-const createGroup = async (
-	req: Request<object, unknown, CreateGroupBody>,
-	res: Response
-) => {
-	const { name, userIds } = req.body;
+function requireObjectId(res: Response, value: unknown, field: string): string {
+	if (typeof value !== "string" || !mongoose.isValidObjectId(value)) {
+		res.status(400);
+		throw new Error(`${field} must be a valid id`);
+	}
+	return value;
+}
 
-	try {
-		const newGroup = new Group({
+/**
+ * Loads a group the authenticated user belongs to.
+ * Non-members get the same 404 as a missing group, so group ids can't be probed.
+ */
+async function findGroupForMember(req: Request, res: Response, groupId: unknown) {
+	const id = requireObjectId(res, groupId, "groupId");
+	const group = await Group.findOne({ _id: id, users: req.user!._id });
+	if (!group) {
+		res.status(404);
+		throw new Error("Group not found");
+	}
+	return group;
+}
+
+const createGroup = asyncHandler(
+	async (req: Request<object, unknown, CreateGroupBody>, res) => {
+		const name = requireString(res, req.body.name, "name");
+		const { userIds } = req.body;
+
+		if (!Array.isArray(userIds)) {
+			res.status(400);
+			throw new Error("userIds must be an array");
+		}
+		userIds.forEach((id) => requireObjectId(res, id, "userIds"));
+
+		// The creator is always a member; drop duplicates and ids of nonexistent users
+		const requested = [...new Set([req.user!._id.toString(), ...(userIds as string[])])];
+		const existing = await User.find({ _id: { $in: requested } }, "_id");
+		const memberIds = existing.map((user) => user._id);
+
+		const savedGroup = await new Group({
 			name,
-			users: userIds,
+			users: memberIds,
 			createdBy: req.user!._id
-		});
+		}).save();
 
-		const savedGroup = await newGroup.save();
-
-		// Add the group reference to each user
+		// Add the group reference to each member
 		await User.updateMany(
-			{ _id: { $in: userIds } },
+			{ _id: { $in: memberIds } },
 			{ $push: { groups: savedGroup._id } }
 		);
 
 		res.status(201).json(savedGroup);
-	} catch (error) {
-		console.error("Error creating group:", error);
-		res.status(500).json({ message: "Server error" });
 	}
-};
+);
 
-const getGroups = async (req: Request, res: Response) => {
-	try {
-		const groups = await Group.find({ users: req.user!._id });
-		res.json(groups);
-	} catch (error) {
-		console.error("Error fetching groups:", error);
-		res.status(500).json({ message: "Server Error" });
-	}
-};
-
-const getGroupById = asyncHandler(async (req: Request<{ id: string }>, res) => {
-	const group = await Group.findById(req.params.id).populate(
-		"users",
-		"displayName"
-	);
-
-	if (group) {
-		res.json(group);
-	} else {
-		res.status(404);
-		throw new Error("Group not found");
-	}
+const getGroups = asyncHandler(async (req, res) => {
+	const groups = await Group.find({ users: req.user!._id });
+	res.json(groups);
 });
 
+const getGroupById = asyncHandler(async (req: Request<{ id: string }>, res) => {
+	const group = await findGroupForMember(req, res, req.params.id);
+	await group.populate("users", "displayName");
+	res.json(group);
+});
+
+// Any member may add another user to the group
 const addUserToGroup = asyncHandler(
 	async (req: Request<{ id: string }, unknown, AddUserBody>, res) => {
-		const group = await Group.findById(req.params.id);
+		const group = await findGroupForMember(req, res, req.params.id);
+		const userId = requireObjectId(res, req.body.userId, "userId");
 
-		if (!group) {
-			res.status(404);
-			throw new Error("Group not found");
-		}
-
-		const user = await User.findById(req.body.userId);
+		const user = await User.findById(userId);
 
 		if (!user) {
 			res.status(404);
@@ -98,43 +111,30 @@ const addUserToGroup = asyncHandler(
 	}
 );
 
-const getGroupMessages = async (
-	req: Request<{ groupId: string }>,
-	res: Response
-) => {
-	const { groupId } = req.params;
-
-	try {
-		const messages = await Message.find({ recipientGroup: groupId }).populate(
-			"user",
-			"displayName"
-		);
+const getGroupMessages = asyncHandler(
+	async (req: Request<{ groupId: string }>, res) => {
+		const group = await findGroupForMember(req, res, req.params.groupId);
+		const messages = await Message.find({
+			recipientGroup: group._id.toString()
+		}).populate("user", "displayName");
 		res.status(200).json(messages);
-	} catch (error) {
-		console.error("Error fetching group messages:", error);
-		res.status(500).json({ message: "Server error" });
 	}
-};
+);
 
-const sendMessageToGroup = async (
-	req: Request<{ groupId: string }, unknown, SendGroupMessageBody>,
-	res: Response
-) => {
-	const { message, sender } = req.body;
-	const { groupId } = req.params;
+const sendMessageToGroup = asyncHandler(
+	async (
+		req: Request<{ groupId: string }, unknown, SendGroupMessageBody>,
+		res
+	) => {
+		const group = await findGroupForMember(req, res, req.params.groupId);
+		const text = requireString(res, req.body.message, "message");
 
-	try {
-		const group = await Group.findById(groupId);
-		if (!group) {
-			res.status(404).json({ message: "Group not found" });
-			return;
-		}
-
+		// Sender identity comes from the authenticated user, never the request body
 		const newMessage = new Message({
 			user: req.user!._id,
-			text: message,
-			sender,
-			recipientGroup: groupId,
+			text,
+			sender: req.user!.displayName,
+			recipientGroup: group._id.toString(),
 			seen: false
 		});
 
@@ -144,11 +144,8 @@ const sendMessageToGroup = async (
 		await group.save();
 
 		res.status(201).json(newMessage);
-	} catch (error) {
-		console.error("Error sending message to group:", error);
-		res.status(500).json({ message: "Server error" });
 	}
-};
+);
 
 export {
 	createGroup,

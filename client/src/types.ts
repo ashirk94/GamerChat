@@ -32,15 +32,11 @@ export interface UserProfile {
 	profilePicture: ProfilePicture | null;
 }
 
-/** A raw user document (GET /api/users, GET /api/users/user/:displayName). */
+/** Public view of a user (GET /api/users, GET /api/users/user/:displayName). */
 export interface UserSummary {
 	_id: string;
 	displayName: string;
-	email?: string;
-	profilePicture?: {
-		contentType?: string;
-		data?: { type: "Buffer"; data: number[] };
-	};
+	profilePicture?: ProfilePicture | null;
 }
 
 /** Header info for the selected chat. */

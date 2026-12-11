@@ -3,19 +3,21 @@ import type { AddressInfo } from "node:net";
 import jwt from "jsonwebtoken";
 import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
 import { attachSocketServer, parseCookies, type ChatServer } from "../socket.js";
-import User from "../models/UserModel.js";
+import User, { findUserByDisplayName } from "../models/UserModel.js";
 import Group from "../models/GroupModel.js";
 
 process.env.JWT_SECRET = "test-secret";
 
 const ALICE = { _id: "aaaaaaaaaaaaaaaaaaaaaaaa", displayName: "alice" };
+const ALICE_ORIGINAL_NAME = ALICE.displayName;
 const BOB = { _id: "bbbbbbbbbbbbbbbbbbbbbbbb", displayName: "bob" };
 const MALLORY = { _id: "cccccccccccccccccccccccc", displayName: "mallory" };
 const GROUP_ID = "dddddddddddddddddddddddd"; // members: alice, bob
 
 jest.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn() }
+	default: { findById: jest.fn() },
+	findUserByDisplayName: jest.fn()
 }));
 
 jest.mock("../models/GroupModel.js", () => ({
@@ -69,6 +71,13 @@ beforeAll((done) => {
 				: null
 		)) as never);
 
+	jest.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
+		Promise.resolve(
+			[ALICE, BOB, MALLORY].find(
+				(u) => u.displayName.toLowerCase() === name.toLowerCase()
+			) ?? null
+		)) as never);
+
 	httpServer = createServer();
 	io = attachSocketServer(httpServer, []);
 	httpServer.listen(0, () => {
@@ -79,6 +88,7 @@ beforeAll((done) => {
 
 afterEach(() => {
 	clients.splice(0).forEach((socket) => socket.disconnect());
+	ALICE.displayName = ALICE_ORIGINAL_NAME;
 });
 
 afterAll((done) => {
@@ -175,5 +185,42 @@ describe("group messages", () => {
 
 		await tick();
 		expect(malloryReceived).not.toHaveBeenCalled();
+	});
+});
+
+describe("renames", () => {
+	test("delivery follows the user id, and the sender name is always current", async () => {
+		const alice = await connected(ALICE);
+		const bob = await connected(BOB);
+
+		// Alice renames herself while connected
+		ALICE.displayName = "alicia";
+
+		const aliceReceived = jest.fn();
+		alice.on("chat-message", aliceReceived);
+
+		// Messages to the old name no longer reach her
+		bob.emit("chat-message", { text: "to old name", recipient: "alice" });
+		await tick();
+		expect(aliceReceived).not.toHaveBeenCalled();
+
+		// Messages to the new name do, without reconnecting
+		const aliceReceives = nextEvent<Record<string, unknown>>(alice, "chat-message");
+		bob.emit("chat-message", { text: "to new name", recipient: "ALICIA" });
+		expect(await aliceReceives).toMatchObject({
+			text: "to new name",
+			sender: "bob",
+			recipient: "alicia"
+		});
+
+		// And her outgoing messages carry the new name
+		// (bob also gets echoes of his own messages, so wait for this specific one)
+		const bobReceives = new Promise<Record<string, unknown>>((resolve) => {
+			bob.on("chat-message", (msg: Record<string, unknown>) => {
+				if (msg.text === "hi") resolve(msg);
+			});
+		});
+		alice.emit("chat-message", { text: "hi", recipient: "bob" });
+		expect(await bobReceives).toMatchObject({ sender: "alicia" });
 	});
 });

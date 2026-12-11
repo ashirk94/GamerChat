@@ -37,7 +37,8 @@ export type UserDocument = HydratedDocument<IUser, IUserMethods>;
 const UserSchema = new Schema<IUser, UserModelType, IUserMethods>(
 	{
 		email: { type: String, required: true, unique: true },
-		password: { type: String, required: true },
+		// Never returned by queries unless explicitly requested with .select("+password")
+		password: { type: String, required: true, select: false },
 		displayName: { type: String, required: true },
 		profilePicture: {
 			data: Buffer,
@@ -65,6 +66,13 @@ const UserSchema = new Schema<IUser, UserModelType, IUserMethods>(
 	{ timestamps: true }
 );
 
+// Display names identify users in messages, so they must be unique (case-insensitively)
+export const DISPLAY_NAME_COLLATION = { locale: "en", strength: 2 };
+UserSchema.index(
+	{ displayName: 1 },
+	{ unique: true, collation: DISPLAY_NAME_COLLATION }
+);
+
 // Hashes the password before saving it to the database
 UserSchema.pre("save", async function (next) {
 	if (!this.isModified("password")) {
@@ -89,5 +97,12 @@ UserSchema.method(
 
 // Creates user model
 const User = mongoose.model<IUser, UserModelType>("User", UserSchema);
+
+/** Case-insensitive lookup by display name (uses the unique index's collation). */
+export function findUserByDisplayName(displayName: string, projection?: string) {
+	return User.findOne({ displayName }, projection).collation(
+		DISPLAY_NAME_COLLATION
+	);
+}
 
 export default User;

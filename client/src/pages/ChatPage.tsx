@@ -220,13 +220,11 @@ const ChatPage = () => {
             fetch(`/api/users/user/${recipient}`)
                 .then((response) => response.json())
                 .then((data: UserSummary) => {
-                    let profilePicture: string | undefined;
-                    if (data.profilePicture) {
-                        profilePicture = `data:${data.profilePicture.contentType};base64,${btoa(
-                            String.fromCharCode(...new Uint8Array(data.profilePicture.data!.data))
-                        )}`;
-                    }
-                    setRecipientInfo({ ...data, profilePicture });
+                    // The server sends the picture already base64-encoded
+                    const profilePicture = data.profilePicture
+                        ? `data:${data.profilePicture.contentType};base64,${data.profilePicture.data}`
+                        : undefined;
+                    setRecipientInfo({ displayName: data.displayName, profilePicture });
                 })
                 .catch((error) => console.error("Error fetching recipient info:", error));
         }
@@ -329,7 +327,7 @@ const ChatPage = () => {
 
                 await sendMessageToGroup({
                     groupId: selectedRecipient,
-                    data: { message, sender: currentUser.displayName }
+                    data: { message }
                 }).unwrap();
             } else {
                 const timestamp = new Date().toISOString();

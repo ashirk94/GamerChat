@@ -23,7 +23,7 @@ router.put(
 	upload.single("profilePicture"),
 	updateUserProfile
 );
-router.get("/user/:displayName", getUserByDisplayName);
+router.get("/user/:displayName", protect, getUserByDisplayName);
 router.get("/", protect, getAllUsers);
 
 export default router;

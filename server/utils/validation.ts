@@ -12,3 +12,17 @@ export function requireString(res: Response, value: unknown, field: string): str
 	}
 	return value;
 }
+
+/** Returns the value if it is a non-empty string, otherwise undefined (for optional fields). */
+export function optionalString(value: unknown): string | undefined {
+	return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+/** True for MongoDB duplicate-key errors (unique index violations). */
+export function isDuplicateKeyError(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		(error as { code?: number }).code === 11000
+	);
+}

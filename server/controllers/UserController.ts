@@ -1,27 +1,35 @@
 import asyncHandler from "express-async-handler";
-import type { Request } from "express";
-import User, { type IUser } from "../models/UserModel.js";
+import type { Request, Response } from "express";
+import type { Types } from "mongoose";
+import User, { findUserByDisplayName, type IUser } from "../models/UserModel.js";
+import Message from "../models/MessageModel.js";
 import generateToken from "../utils/generateToken.js";
+import {
+	isDuplicateKeyError,
+	optionalString,
+	requireString
+} from "../utils/validation.js";
 
+// Request bodies are untrusted: every field is validated before use.
 interface RegisterBody {
-	displayName?: string;
-	email?: string;
-	password?: string;
+	displayName?: unknown;
+	email?: unknown;
+	password?: unknown;
 }
 
 interface LoginBody {
-	email?: string;
-	password?: string;
+	email?: unknown;
+	password?: unknown;
 }
 
 interface UpdateProfileBody {
-	displayName?: string;
-	fullName?: string;
-	location?: string;
-	bio?: string;
-	phone?: string;
-	email?: string;
-	visibility?: string;
+	displayName?: unknown;
+	fullName?: unknown;
+	location?: unknown;
+	bio?: unknown;
+	phone?: unknown;
+	email?: unknown;
+	visibility?: unknown;
 }
 
 // Serializes a stored profile picture into a base64 payload for the client
@@ -34,26 +42,73 @@ function serializeProfilePicture(picture: IUser["profilePicture"]) {
 		: null;
 }
 
+// Responds 400 if the display name already belongs to another user
+async function assertDisplayNameAvailable(
+	res: Response,
+	displayName: string,
+	exceptUserId?: Types.ObjectId
+) {
+	const existing = await findUserByDisplayName(displayName, "_id");
+	if (existing && !(exceptUserId && existing._id.equals(exceptUserId))) {
+		res.status(400);
+		throw new Error("Display name is already taken");
+	}
+}
+
+// Responds 400 if the email already belongs to another user
+async function assertEmailAvailable(
+	res: Response,
+	email: string,
+	exceptUserId?: Types.ObjectId
+) {
+	const existing = await User.findOne({ email }, "_id");
+	if (existing && !(exceptUserId && existing._id.equals(exceptUserId))) {
+		res.status(400);
+		throw new Error("User already exists");
+	}
+}
+
+// Messages reference users by display name, so a rename must carry their
+// history with it (otherwise it is lost, and inherited by whoever takes the old name).
+async function renameInMessages(oldName: string, newName: string) {
+	await Message.updateMany({ sender: oldName }, { $set: { sender: newName } });
+	await Message.updateMany(
+		{ recipient: oldName },
+		{ $set: { recipient: newName } }
+	);
+	await Message.updateMany(
+		{ deletedBy: oldName },
+		{ $set: { "deletedBy.$[name]": newName } },
+		{ arrayFilters: [{ name: oldName }] }
+	);
+}
+
 // Registers a new user
 const registerUser = asyncHandler(
 	async (req: Request<object, unknown, RegisterBody>, res) => {
 		const { displayName, email, password } = req.body;
 
-		if (!displayName || !email || !password) {
+		if (!optionalString(displayName) || !optionalString(email) || !optionalString(password)) {
 			res.status(400);
 			throw new Error("Please enter all fields to register");
 		}
+		const name = (displayName as string).trim();
 
-		const userExists = await User.findOne({ email });
+		await assertEmailAvailable(res, email as string);
+		await assertDisplayNameAvailable(res, name);
 
-		if (userExists) {
-			res.status(400);
-			throw new Error("User already exists");
+		const user = new User({ displayName: name, email, password });
+
+		try {
+			await user.save();
+		} catch (error) {
+			// Unique indexes catch races between the checks above and the save
+			if (isDuplicateKeyError(error)) {
+				res.status(400);
+				throw new Error("Email or display name is already taken");
+			}
+			throw error;
 		}
-
-		const user = new User({ displayName, email, password });
-
-		await user.save();
 
 		generateToken(res, user._id);
 		res.status(201).json({
@@ -67,15 +122,16 @@ const registerUser = asyncHandler(
 // Login with email and password
 const loginUser = asyncHandler(
 	async (req: Request<object, unknown, LoginBody>, res) => {
-		const { email, password } = req.body;
-		const user = await User.findOne({ email });
+		const email = requireString(res, req.body.email, "email");
+		const password = requireString(res, req.body.password, "password");
+		const user = await User.findOne({ email }).select("+password");
 
 		if (!user) {
 			res.status(401);
 			throw new Error("Invalid email or password");
 		}
 
-		const isMatch = await user.matchPassword(password ?? "");
+		const isMatch = await user.matchPassword(password);
 
 		if (isMatch) {
 			generateToken(res, user._id);
@@ -102,50 +158,65 @@ const logoutUser = asyncHandler(async (req, res) => {
 
 const updateUserProfile = asyncHandler(
 	async (req: Request<object, unknown, UpdateProfileBody>, res) => {
-		try {
-			const user = await User.findById(req.user!._id);
+		const user = await User.findById(req.user!._id);
 
-			if (!user) {
-				console.error("User not found with ID:", req.user!._id);
-				res.status(404).json({ message: "User not found" });
-				return;
-			}
-
-			user.displayName = req.body.displayName || user.displayName;
-			user.fullName = req.body.fullName || user.fullName;
-			user.location = req.body.location || user.location;
-			user.bio = req.body.bio || user.bio;
-			user.phone = req.body.phone || user.phone;
-			user.email = req.body.email || user.email;
-			user.visibility = req.body.visibility || user.visibility;
-
-			if (req.file) {
-				user.profilePicture = {
-					data: req.file.buffer,
-					contentType: req.file.mimetype
-				};
-			}
-
-			const updatedUser = await user.save();
-
-			res.json({
-				_id: updatedUser._id,
-				displayName: updatedUser.displayName,
-				fullName: updatedUser.fullName,
-				location: updatedUser.location,
-				bio: updatedUser.bio,
-				phone: updatedUser.phone,
-				email: updatedUser.email,
-				visibility: updatedUser.visibility,
-				profilePicture: serializeProfilePicture(updatedUser.profilePicture)
-			});
-		} catch (error) {
-			console.error("Error updating user profile:", error);
-			res.status(500).send({
-				message: "Internal Server Error",
-				error: (error as Error).message
-			});
+		if (!user) {
+			res.status(404);
+			throw new Error("User not found");
 		}
+
+		const oldDisplayName = user.displayName;
+		const newDisplayName = optionalString(req.body.displayName)?.trim();
+		const newEmail = optionalString(req.body.email);
+
+		if (newDisplayName && newDisplayName !== oldDisplayName) {
+			await assertDisplayNameAvailable(res, newDisplayName, user._id);
+			user.displayName = newDisplayName;
+		}
+		if (newEmail && newEmail !== user.email) {
+			await assertEmailAvailable(res, newEmail, user._id);
+			user.email = newEmail;
+		}
+
+		user.fullName = optionalString(req.body.fullName) ?? user.fullName;
+		user.location = optionalString(req.body.location) ?? user.location;
+		user.bio = optionalString(req.body.bio) ?? user.bio;
+		user.phone = optionalString(req.body.phone) ?? user.phone;
+		user.visibility = optionalString(req.body.visibility) ?? user.visibility;
+
+		if (req.file) {
+			user.profilePicture = {
+				data: req.file.buffer,
+				contentType: req.file.mimetype
+			};
+		}
+
+		let updatedUser;
+		try {
+			updatedUser = await user.save();
+		} catch (error) {
+			if (isDuplicateKeyError(error)) {
+				res.status(400);
+				throw new Error("Email or display name is already taken");
+			}
+			throw error;
+		}
+
+		if (updatedUser.displayName !== oldDisplayName) {
+			await renameInMessages(oldDisplayName, updatedUser.displayName);
+		}
+
+		res.json({
+			_id: updatedUser._id,
+			displayName: updatedUser.displayName,
+			fullName: updatedUser.fullName,
+			location: updatedUser.location,
+			bio: updatedUser.bio,
+			phone: updatedUser.phone,
+			email: updatedUser.email,
+			visibility: updatedUser.visibility,
+			profilePicture: serializeProfilePicture(updatedUser.profilePicture)
+		});
 	}
 );
 
@@ -173,12 +244,20 @@ const getUserProfile = asyncHandler(async (req, res, next) => {
 	}
 });
 
+// Public view of another user: only what the chat UI needs, never private fields
 const getUserByDisplayName = asyncHandler(
 	async (req: Request<{ displayName: string }>, res) => {
-		const user = await User.findOne({ displayName: req.params.displayName });
+		const user = await findUserByDisplayName(
+			req.params.displayName,
+			"displayName profilePicture"
+		);
 
 		if (user) {
-			res.json(user);
+			res.json({
+				_id: user._id,
+				displayName: user.displayName,
+				profilePicture: serializeProfilePicture(user.profilePicture)
+			});
 		} else {
 			res.status(404);
 			throw new Error("User not found");
@@ -186,9 +265,10 @@ const getUserByDisplayName = asyncHandler(
 	}
 );
 
+// Directory of users for starting chats/groups: ids and display names only
 const getAllUsers = asyncHandler(async (req, res) => {
-	const users = await User.find({});
-	res.json(users);
+	const users = await User.find({}, "displayName");
+	res.json(users.map((user) => ({ _id: user._id, displayName: user.displayName })));
 });
 
 export {

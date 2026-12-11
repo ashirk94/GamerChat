@@ -2,6 +2,7 @@ import type { Server as HttpServer } from "node:http";
 import mongoose from "mongoose";
 import { Server as SocketIoServer } from "socket.io";
 import Group from "./models/GroupModel.js";
+import User, { findUserByDisplayName } from "./models/UserModel.js";
 import { getUserFromToken } from "./middleware/authMiddleware.js";
 import type {
 	ClientToServerEvents,
@@ -17,8 +18,10 @@ export type ChatServer = SocketIoServer<
 >;
 
 // Rooms are namespaced so a client can never join another user's private room
-// (or a raw socket-id room) via "join-group".
-const userRoom = (displayName: string) => `user:${displayName}`;
+// (or a raw socket-id room) via "join-group". User rooms are keyed by the
+// immutable user id, so renaming can't leave a socket listening on a name
+// that someone else later takes.
+const userRoom = (userId: string) => `user:${userId}`;
 const groupRoom = (groupId: string) => `group:${groupId}`;
 
 /** Parses a Cookie header into a name -> value map. */
@@ -68,13 +71,19 @@ export function attachSocketServer(
 		}
 	});
 
+	// Display names can change, so resolve the sender's current name per message
+	async function currentDisplayName(userId: string): Promise<string | null> {
+		const user = await User.findById(userId, "displayName");
+		return user ? user.displayName : null;
+	}
+
 	io.on("connection", (socket) => {
-		const { userId, displayName } = socket.data;
+		const { userId } = socket.data;
 
 		// Each user receives direct messages in their own room (works across tabs)
-		socket.join(userRoom(displayName));
+		socket.join(userRoom(userId));
 
-		socket.on("chat-message", (msg) => {
+		socket.on("chat-message", async (msg) => {
 			if (
 				!msg ||
 				typeof msg.text !== "string" ||
@@ -84,17 +93,27 @@ export function attachSocketServer(
 				return;
 			}
 
-			// Sender identity comes from the authenticated socket, never the payload
-			io.to(userRoom(msg.recipient))
-				.to(userRoom(displayName))
-				.emit("chat-message", {
-					user: userId,
-					sender: displayName,
-					recipient: msg.recipient,
-					text: msg.text,
-					seen: false,
-					timestamp: new Date().toISOString()
-				});
+			try {
+				const [sender, recipient] = await Promise.all([
+					currentDisplayName(userId),
+					findUserByDisplayName(msg.recipient, "displayName")
+				]);
+				if (!sender || !recipient) return;
+
+				// Sender identity comes from the authenticated socket, never the payload
+				io.to(userRoom(recipient._id.toString()))
+					.to(userRoom(userId))
+					.emit("chat-message", {
+						user: userId,
+						sender,
+						recipient: recipient.displayName,
+						text: msg.text,
+						seen: false,
+						timestamp: new Date().toISOString()
+					});
+			} catch (error) {
+				console.error("Error relaying chat message:", error);
+			}
 		});
 
 		socket.on("join-group", async (groupId) => {
@@ -117,7 +136,7 @@ export function attachSocketServer(
 			}
 		});
 
-		socket.on("group-message", (msg, groupId) => {
+		socket.on("group-message", async (msg, groupId) => {
 			if (
 				typeof groupId !== "string" ||
 				!msg ||
@@ -131,12 +150,18 @@ export function attachSocketServer(
 			const room = groupRoom(groupId);
 			if (!socket.rooms.has(room)) return;
 
-			io.to(room).emit("group-message", {
-				text: msg.text,
-				sender: displayName,
-				group: groupId,
-				timestamp: new Date().toISOString()
-			});
+			try {
+				const sender = await currentDisplayName(userId);
+				if (!sender) return;
+				io.to(room).emit("group-message", {
+					text: msg.text,
+					sender,
+					group: groupId,
+					timestamp: new Date().toISOString()
+				});
+			} catch (error) {
+				console.error("Error relaying group message:", error);
+			}
 		});
 	});
 
