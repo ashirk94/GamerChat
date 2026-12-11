@@ -1,21 +1,20 @@
 // Shapes of the payloads relayed over Socket.IO.
-// NOTE: these are client-constructed objects; the server does not validate them.
+// Clients send text/recipient only; the server fills in the sender identity and timestamp.
 
 export interface ChatMessagePayload {
-	_id?: string;
 	user?: string;
 	text: string;
-	sender: string;
+	sender?: string;
 	recipient: string;
 	seen?: boolean;
-	timestamp: string;
+	timestamp?: string;
 }
 
 export interface GroupMessagePayload {
 	text: string;
-	sender: string;
-	group: string;
-	timestamp: string;
+	sender?: string;
+	group?: string;
+	timestamp?: string;
 }
 
 export interface ServerToClientEvents {
@@ -24,9 +23,14 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
-	register: (displayName: string) => void;
 	"chat-message": (msg: ChatMessagePayload) => void;
-	"group-message": (msg: GroupMessagePayload, groupName: string) => void;
-	"join-group": (groupName: string) => void;
-	"leave-group": (groupName: string) => void;
+	"group-message": (msg: GroupMessagePayload, groupId: string) => void;
+	"join-group": (groupId: string) => void;
+	"leave-group": (groupId: string) => void;
+}
+
+/** Identity attached to each socket by the authentication middleware. */
+export interface SocketData {
+	userId: string;
+	displayName: string;
 }

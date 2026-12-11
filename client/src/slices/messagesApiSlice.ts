@@ -3,8 +3,13 @@ import type { ChatMessage } from "../types";
 
 const MESSAGES_URL = "/messages";
 
+// The server derives the sender from the auth cookie, so requests only name the other party.
 export interface ConversationRequest {
-	displayName: string;
+	recipient: string;
+}
+
+export interface SendMessageRequest {
+	text: string;
 	recipient: string;
 }
 
@@ -16,17 +21,14 @@ export const messageApiSlice = apiSlice.injectEndpoints({
 				method: "GET"
 			})
 		}),
-		sendMessage: builder.mutation<ChatMessage, ChatMessage>({
+		sendMessage: builder.mutation<ChatMessage, SendMessageRequest>({
 			query: (data) => ({
 				url: MESSAGES_URL,
 				method: "POST",
 				body: data
 			})
 		}),
-		markMessagesSeen: builder.mutation<
-			{ message: string },
-			{ user: string; recipient: string }
-		>({
+		markMessagesSeen: builder.mutation<{ message: string }, ConversationRequest>({
 			query: (data) => ({
 				url: `${MESSAGES_URL}/seen`,
 				method: "POST",

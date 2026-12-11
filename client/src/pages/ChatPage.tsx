@@ -199,10 +199,7 @@ const ChatPage = () => {
                             fetch("/api/messages/seen", {
                                 method: "POST",
                                 headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                    user: currentUser.displayName,
-                                    recipient
-                                })
+                                body: JSON.stringify({ recipient })
                             });
                         }
                     })
@@ -348,7 +345,7 @@ const ChatPage = () => {
                 setMessages((prevMessages) => [...prevMessages, msg]);
                 setMessage("");
 
-                sendMessage(msg).catch((error) => {
+                sendMessage({ text: message, recipient: selectedRecipient }).catch((error) => {
                     console.error("Error sending message:", error);
                 });
 
@@ -366,10 +363,7 @@ const ChatPage = () => {
             fetch("/api/messages/delete", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    displayName: currentUser.displayName,
-                    recipient: selectedRecipient
-                })
+                body: JSON.stringify({ recipient: selectedRecipient })
             })
                 .then((response) => response.json())
                 .then(() => {

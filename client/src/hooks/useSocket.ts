@@ -20,12 +20,16 @@ export const useSocket = (
 	const [socket, setSocket] = useState<ChatSocket | null>(null);
 
 	useEffect(() => {
-		const newSocket: ChatSocket = io("http://localhost:4000");
+		// The server authenticates the handshake with the httpOnly jwt cookie,
+		// so cookies must be sent with this cross-origin connection.
+		const newSocket: ChatSocket = io("http://localhost:4000", {
+			withCredentials: true
+		});
 		setSocket(newSocket);
 
-		if (userInfo) {
-			newSocket.emit("register", userInfo.displayName);
-		}
+		newSocket.on("connect_error", (error) => {
+			console.error("Socket connection failed:", error.message);
+		});
 
 		newSocket.on("chat-message", onMessage);
 		newSocket.on("group-message", onGroupMessage);

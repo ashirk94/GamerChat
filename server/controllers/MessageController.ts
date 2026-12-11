@@ -1,40 +1,50 @@
 import asyncHandler from "express-async-handler";
 import type { Request } from "express";
 import Message from "../models/MessageModel.js";
+import { requireString } from "../utils/validation.js";
 
-// NOTE: request bodies are typed for documentation only; nothing validates them at runtime.
+// All routes here run behind `protect`, so `req.user` is the authenticated caller.
+// The caller's identity always comes from `req.user`, never from the request body,
+// so a user can only read, send, or modify their own conversations.
+
 interface SaveMessageBody {
-	user: string;
-	text: string;
-	sender: string;
-	recipient: string;
-	seen?: boolean;
+	text?: unknown;
+	recipient?: unknown;
 }
 
 interface ConversationBody {
-	displayName: string;
-	recipient: string;
+	recipient?: unknown;
 }
 
-interface MarkSeenBody {
-	user: string;
-	recipient: string;
-}
-
-// Save a message
+// Save a message sent by the authenticated user
 const saveMessage = asyncHandler(
 	async (req: Request<object, unknown, SaveMessageBody>, res) => {
-		const { user, text, sender, recipient, seen } = req.body;
-		const message = new Message({ user, text, sender, recipient, seen });
+		const sender = req.user!;
+		const text = requireString(res, req.body.text, "text");
+		const recipient = requireString(res, req.body.recipient, "recipient");
+
+		const message = new Message({
+			user: sender._id,
+			sender: sender.displayName,
+			recipient,
+			text,
+			seen: false
+		});
 		const savedMessage = await message.save();
 		res.status(201).json(savedMessage);
 	}
 );
 
-// Get messages for a user
+// Get the authenticated user's messages
 const getMessages = asyncHandler(
 	async (req: Request<{ displayName: string }>, res) => {
-		const { displayName } = req.params;
+		const displayName = req.user!.displayName;
+
+		if (req.params.displayName !== displayName) {
+			res.status(403);
+			throw new Error("Not authorized to read another user's messages");
+		}
+
 		const messages = await Message.find({
 			$or: [{ sender: displayName }, { recipient: displayName }],
 			deletedBy: { $ne: displayName } // Exclude messages deleted by the user
@@ -43,10 +53,12 @@ const getMessages = asyncHandler(
 	}
 );
 
-// Clear messages for a user with a specific recipient
+// Permanently clear the conversation between the authenticated user and a recipient
 const clearMessages = asyncHandler(
 	async (req: Request<object, unknown, ConversationBody>, res) => {
-		const { displayName, recipient } = req.body;
+		const displayName = req.user!.displayName;
+		const recipient = requireString(res, req.body.recipient, "recipient");
+
 		await Message.deleteMany({
 			$or: [
 				{ sender: displayName, recipient },
@@ -57,28 +69,26 @@ const clearMessages = asyncHandler(
 	}
 );
 
-// Mark messages as seen
+// Mark messages the recipient sent to the authenticated user as seen
 const markMessagesAsSeen = asyncHandler(
-	async (req: Request<object, unknown, MarkSeenBody>, res) => {
-		const { user, recipient } = req.body;
+	async (req: Request<object, unknown, ConversationBody>, res) => {
+		const displayName = req.user!.displayName;
+		const recipient = requireString(res, req.body.recipient, "recipient");
+
 		await Message.updateMany(
-			{
-				$or: [
-					{ sender: user, recipient: recipient },
-					{ sender: recipient, recipient: user }
-				],
-				seen: false
-			},
+			{ sender: recipient, recipient: displayName, seen: false },
 			{ seen: true }
 		);
 		res.status(200).json({ message: "Messages marked as seen." });
 	}
 );
 
-// Delete messages for a user with a specific recipient
+// Hide the conversation with a recipient for the authenticated user only
 const deleteMessages = asyncHandler(
 	async (req: Request<object, unknown, ConversationBody>, res) => {
-		const { displayName, recipient } = req.body;
+		const displayName = req.user!.displayName;
+		const recipient = requireString(res, req.body.recipient, "recipient");
+
 		await Message.updateMany(
 			{
 				$or: [

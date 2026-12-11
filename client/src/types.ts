@@ -77,7 +77,6 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
-	register: (displayName: string) => void;
 	"chat-message": (msg: ChatMessage) => void;
 	"group-message": (msg: ChatMessage, groupName: string) => void;
 	"join-group": (groupName: string) => void;
