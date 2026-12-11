@@ -4,6 +4,19 @@ Created by:
 - Alan Shirk
 - Joseph Gafron
 
+## Demo mode
+
+Try the app without a `.env` file or a MongoDB database:
+
+```
+npm install && npm install --prefix client
+npm run demo
+```
+
+This starts the server against a throwaway in-memory MongoDB (the first run downloads a MongoDB binary) seeded with demo accounts, plus the Vite client on http://localhost:3000. Log in with password `password123` as `alice@demo.test`, `bob@demo.test`, or `carol@demo.test`. Alice and Bob share the group "Raid Night" (Carol is not a member), and Bob and Carol have a private conversation. Data resets on every restart, and demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
+
+## About
+
 GamerChat was made with a Model-View-Controller architecture and separates the frontend from the backend. The frontend, built with React and styled with custom CSS and Bootstrap, has multiple page components such as ProfilePage, ChatPage, and RegisterPage. Also it has a global navbar for easy navigation through our website. We used the react-bootstrap and react-toastify libraries to build a clean modern UI with error and success messages. State management is handled with the Redux Toolkit, which uses slices such as authSlice.js and usersApiSlice to manage authentication and API interactions efficiently. authSlice.js handles user login, logout, and session management, while usersApiSlice manages API calls related to user profiles and data fetching. 
     
 We used js-cookie for handling JWT tokens, ensuring secure storage and retrieval of authentication tokens. The backend, implemented in Node.js with Express, manages user authentication, profile data, and real-time messaging via Socket.io. MongoDB is used as the database to store user information, messages, and other application data. Multer is used to handle profile picture uploading. Authentication middleware is implemented to protect routes, ensuring that only authenticated users can access pages of the application that contain user data. 

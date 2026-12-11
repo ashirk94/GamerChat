@@ -1,7 +1,15 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
-		"types": ["node"]
+		"types": [
+			"node"
+		]
 	},
-	"exclude": ["node_modules", "dist", "__tests__", "**/*.test.ts"]
+	"exclude": [
+		"node_modules",
+		"dist",
+		"__tests__",
+		"**/*.test.ts",
+		"demo"
+	]
 }

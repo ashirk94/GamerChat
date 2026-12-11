@@ -38,6 +38,7 @@ module.exports = {
 				'server/**/*.ts',
 				'!server/server.ts',
 				'!server/dist/**',
+				'!server/demo/**',
 				'!server/**/*.d.ts',
 				'!server/**/*.test.ts'
 			]
