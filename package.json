@@ -5,7 +5,7 @@
 	"scripts": {
 		"start": "node server/dist/server.js",
 		"server": "tsx watch server/server.ts",
-		"client": "npm run dev --prefix client && start http://localhost:3000",
+		"client": "npm run dev --prefix client",
 		"dev": "concurrently \"npm run server\" \"npm run client\" ",
 		"demo": "concurrently \"npm run server:demo\" \"npm run client\"",
 		"server:demo": "tsx server/demo/index.ts",
