@@ -1,9 +1,10 @@
-import { Link, useNavigate } from "react-router-dom";
-import { Container, Nav, Navbar, NavDropdown } from "react-bootstrap";
-import { FaSignInAlt, FaUserPlus } from "react-icons/fa";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Container, Dropdown, Nav, Navbar } from "react-bootstrap";
+import { FaSignOutAlt, FaUser, FaComments, FaGamepad } from "react-icons/fa";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useLogoutMutation } from "../slices/usersApiSlice";
 import { logout, clearProfile } from "../slices/authSlice";
+import Avatar from "./Avatar";
 
 function Header() {
 	const { userInfo } = useAppSelector((state) => state.auth);
@@ -22,65 +23,62 @@ function Header() {
 		}
 	};
 
+	const profilePicture = userInfo?.profilePicture
+		? `data:${userInfo.profilePicture.contentType};base64,${userInfo.profilePicture.data}`
+		: null;
+
 	return (
 		<header>
-			<Navbar data-bs-theme="light">
-				<Container>
+			<Navbar className="app-navbar" variant="dark">
+				<Container fluid className="px-3 px-lg-4">
 					<Navbar.Brand as={Link} to="/">
-						GamerChat
+						<span className="brand-mark" aria-hidden="true">
+							<FaGamepad />
+						</span>
+						<span>
+							Gamer<span className="brand-accent">Chat</span>
+						</span>
 					</Navbar.Brand>
-					<Navbar.Toggle aria-controls="basic-navbar-nav" />
-					<Navbar.Collapse id="basic-navbar-nav">
-						<Nav className="me-auto">
-							<Nav.Link as={Link} to="/">
-								Home
-							</Nav.Link>
-							<Nav.Link as={Link} to="/chat">
+
+					{userInfo && (
+						<Nav className="me-auto ms-2">
+							<Nav.Link as={NavLink} to="/chat">
+								<FaComments className="me-2" />
 								Chat
 							</Nav.Link>
 						</Nav>
-						<Nav className="ms-auto">
-							{userInfo ? (
-								<>
-									<NavDropdown
-										title={
-											<>
-												{userInfo.profilePicture && (
-													<img
-														src={`data:${userInfo.profilePicture.contentType};base64,${userInfo.profilePicture.data}`}
-														alt="Profile"
-														className="rounded-circle"
-														style={{
-															width: "30px",
-															height: "30px",
-															marginRight: "10px"
-														}}
-													/>
-												)}
-												{userInfo.displayName}
-											</>
-										}
-										id="displayname">
-										<NavDropdown.Item as={Link} to="/profile">
-											Profile
-										</NavDropdown.Item>
-										<NavDropdown.Item onClick={logoutHandler}>
-											Log Out
-										</NavDropdown.Item>
-									</NavDropdown>
-								</>
-							) : (
-								<>
-									<Nav.Link as={Link} to="/login">
-										<FaSignInAlt /> Log In
-									</Nav.Link>
-									<Nav.Link as={Link} to="/register">
-										<FaUserPlus /> Sign Up
-									</Nav.Link>
-								</>
-							)}
-						</Nav>
-					</Navbar.Collapse>
+					)}
+
+					<Nav className="ms-auto align-items-center gap-2">
+						{userInfo ? (
+							<Dropdown align="end">
+								<Dropdown.Toggle as="button" className="user-toggle" id="displayname">
+									<Avatar name={userInfo.displayName} src={profilePicture} size={32} />
+									<span className="d-none d-sm-inline">{userInfo.displayName}</span>
+								</Dropdown.Toggle>
+								<Dropdown.Menu>
+									<Dropdown.Item as={Link} to="/profile">
+										<FaUser className="me-2" />
+										Profile
+									</Dropdown.Item>
+									<Dropdown.Divider />
+									<Dropdown.Item as="button" onClick={logoutHandler}>
+										<FaSignOutAlt className="me-2" />
+										Log Out
+									</Dropdown.Item>
+								</Dropdown.Menu>
+							</Dropdown>
+						) : (
+							<>
+								<Link to="/login" className="btn btn-ghost btn-sm px-3">
+									Log In
+								</Link>
+								<Link to="/register" className="btn btn-primary btn-sm px-3">
+									Sign Up
+								</Link>
+							</>
+						)}
+					</Nav>
 				</Container>
 			</Navbar>
 		</header>

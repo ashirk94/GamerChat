@@ -1,15 +1,24 @@
 import type { ReactNode } from "react";
-import { Container, Row, Col } from "react-bootstrap";
 
-function FormContainer({ children }: { children: ReactNode }) {
+interface FormContainerProps {
+	title: string;
+	subtitle?: string;
+	footer?: ReactNode;
+	children: ReactNode;
+}
+
+// Centered card used by the login and sign-up pages
+function FormContainer({ title, subtitle, footer, children }: FormContainerProps) {
 	return (
-		<Container>
-			<Row className="justify-content-md-center mt-5">
-				<Col xs={12} md={4} className="card p-5 login-container">
-					{children}
-				</Col>
-			</Row>
-		</Container>
+		<div className="auth-page">
+			<div className="auth-card">
+				<img src="/images/gamerchat.png" alt="" className="auth-logo" />
+				<h1 className="auth-title">{title}</h1>
+				{subtitle && <p className="auth-subtitle">{subtitle}</p>}
+				{children}
+				{footer && <div className="auth-footer">{footer}</div>}
+			</div>
+		</div>
 	);
 }
 

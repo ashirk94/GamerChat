@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type ChangeEvent, type FormEvent } from "react";
 import { useAppSelector } from "../reduxStore";
-import { Container, Form, Button, InputGroup } from "react-bootstrap";
+import { Alert } from "react-bootstrap";
+import { FaComments } from "react-icons/fa";
 import {
     useGetGroupsQuery,
     useCreateGroupMutation,
@@ -14,8 +15,9 @@ import {
 } from "../slices/messagesApiSlice";
 
 import ChatHeader from "../components/ChatHeader";
-import ChatControls from "../components/ChatControls";
+import ChatSidebar from "../components/ChatSidebar";
 import MessageList from "../components/MessageList";
+import MessageComposer from "../components/MessageComposer";
 import NewChatModal from "../components/NewChatModal";
 import NewGroupModal from "../components/NewGroupModal";
 import { useSocket } from "../hooks/useSocket";
@@ -27,10 +29,6 @@ import type {
     RecipientInfo,
     UserSummary
 } from "../types";
-
-type FormControlChangeEvent = ChangeEvent<
-    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
->;
 
 // Adds a saved message unless it is already shown. The sender gets each message
 // twice (the API response and the socket broadcast), so this dedupes by _id.
@@ -52,12 +50,10 @@ const ChatPage = () => {
     const [groups, setGroups] = useState<Group[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
-    const [showDropdown, setShowDropdown] = useState(false);
     const [showNewRecipientModal, setShowNewRecipientModal] = useState(false);
     const [showNewGroupModal, setShowNewGroupModal] = useState(false);
     const [allUsers, setAllUsers] = useState<UserSummary[]>([]);
     
-    const dropdownRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
     // ProtectedRoute guarantees a logged-in user on this page
@@ -101,6 +97,12 @@ const ChatPage = () => {
 
     const handleGroupMessage = (msg: ChatMessage) => {
         setMessages((prevMessages) => appendUnique(prevMessages, msg));
+
+        // A message from a group we don't know yet means someone just added us
+        // to it (or created it with us), so reload the group list to show it.
+        if (msg.recipientGroup && !groups.some((group) => group._id === msg.recipientGroup)) {
+            refetchGroups();
+        }
     };
 
     useSocket(userInfo, handleChatMessage, handleGroupMessage);
@@ -241,47 +243,28 @@ const ChatPage = () => {
         scrollToBottom();
     }, [messages]);
 
+    // Scroll only the message pane (scrolling the window would hide the navigation)
     const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        const pane = messagesEndRef.current?.parentElement;
+        if (!pane) return;
+        if (typeof pane.scrollTo === "function") {
+            pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
+        } else {
+            pane.scrollTop = pane.scrollHeight;
+        }
     };
 
     // Event handlers
-    const handleChange = (e: FormControlChangeEvent) => setMessage(e.target.value);
+    const handleChange = (e: ChangeEvent<HTMLInputElement>) => setMessage(e.target.value);
 
-    const handleNewChatGroupChange = (e: FormControlChangeEvent) => {
-        const value = e.target.value;
-        if (value === "new-recipient") {
-            setShowNewRecipientModal(true);
-        } else if (value === "new-group") {
-            setShowNewGroupModal(true);
-        }
+    const openChat = (type: ChatType, id: string) => {
+        if (type === chatType && id === selectedRecipient) return;
+        setSelectedRecipient(id);
+        setChatType(type);
+        setError(null);
     };
 
-    const handleSelectedRecipientChange = (e: FormControlChangeEvent) => {
-        const value = e.target.value;
-        if (value === "") {
-            setSelectedRecipient("");
-            setChatType("");
-            setRecipientInfo(null);
-        } else {
-            setSelectedRecipient(value);
-            setChatType("direct");
-        }
-    };
-
-    const handleSelectedGroupChange = (e: FormControlChangeEvent) => {
-        const value = e.target.value;
-        if (value === "") {
-            setSelectedRecipient("");
-            setChatType("");
-            setRecipientInfo(null);
-        } else {
-            setSelectedRecipient(value);
-            setChatType("group");
-        }
-    };
-
-    const handleClearSelection = () => {
+    const closeChat = () => {
         setSelectedRecipient("");
         setChatType("");
         setRecipientInfo(null);
@@ -366,7 +349,6 @@ const ChatPage = () => {
     // other participants keep their history, and new messages still arrive.
     const handleDeleteChat = async () => {
         if (!selectedRecipient || !chatType) return;
-        setShowDropdown(false);
 
         try {
             if (chatType === "group") {
@@ -387,68 +369,77 @@ const ChatPage = () => {
         }
     };
 
-    const handleCogClick = () => setShowDropdown((prevState) => !prevState);
-
-    // Click outside handler
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-                setShowDropdown(false);
-            }
-        };
-
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    const userPicture = currentUser.profilePicture
+        ? `data:${currentUser.profilePicture.contentType};base64,${currentUser.profilePicture.data}`
+        : null;
+    const hasSelection = Boolean(selectedRecipient && chatType);
 
     return (
-        <Container fluid className="content-container">
-            {error && <div className="error-message">{error}</div>}
-            
-            <ChatHeader recipientInfo={recipientInfo} chatType={chatType} />
-            
-            <MessageList 
-                displayedMessages={displayedMessages}
-                userInfo={currentUser}
-                messagesEndRef={messagesEndRef}
+        <div className={`chat-layout ${hasSelection ? "has-selection" : ""}`}>
+            <ChatSidebar
+                currentUser={currentUser}
+                currentUserPicture={userPicture}
+                recipients={recipients}
+                groups={groups}
+                chatType={chatType}
+                selectedRecipient={selectedRecipient}
+                onSelectDirect={(name) => openChat("direct", name)}
+                onSelectGroup={(groupId) => openChat("group", groupId)}
+                onNewChat={() => setShowNewRecipientModal(true)}
+                onNewGroup={() => setShowNewGroupModal(true)}
             />
-            
-            <div id="form-container" className="form-container">
-                <Form
-                    id="form"
-                    onSubmit={handleSubmit}
-                    className="form d-flex align-items-center">
-                    
-                    <ChatControls
-                        chatType={chatType}
-                        selectedRecipient={selectedRecipient}
-                        recipients={recipients}
-                        groups={groups}
-                        showDropdown={showDropdown}
-                        dropdownRef={dropdownRef}
-                        onClearSelection={handleClearSelection}
-                        onNewChatGroupChange={handleNewChatGroupChange}
-                        onSelectedRecipientChange={handleSelectedRecipientChange}
-                        onSelectedGroupChange={handleSelectedGroupChange}
-                        onCogClick={handleCogClick}
-                        onClearChat={handleClearChat}
-                        onDeleteChat={handleDeleteChat}
-                    />
 
-                    <InputGroup className="flex-grow-1">
-                        <Form.Control
-                            type="text"
-                            autoComplete="off"
-                            value={message}
-                            onChange={handleChange}
-                            className="msg-submit"
+            <section className="chat-main" aria-label="Conversation">
+                {error && (
+                    <Alert
+                        variant="danger"
+                        className="chat-alert py-2"
+                        dismissible
+                        onClose={() => setError(null)}>
+                        {error}
+                    </Alert>
+                )}
+
+                {hasSelection ? (
+                    <>
+                        <ChatHeader
+                            recipientInfo={recipientInfo}
+                            chatType={chatType}
+                            onBack={closeChat}
+                            onClearChat={handleClearChat}
+                            onDeleteChat={handleDeleteChat}
                         />
-                        <Button type="submit" variant="dark" disabled={sending}>
-                            Send
-                        </Button>
-                    </InputGroup>
-                </Form>
-            </div>
+
+                        <MessageList
+                            displayedMessages={displayedMessages}
+                            userInfo={currentUser}
+                            messagesEndRef={messagesEndRef}
+                            showSenders={chatType === "group"}
+                        />
+
+                        <MessageComposer
+                            value={message}
+                            placeholder={
+                                recipientInfo ? `Message ${recipientInfo.displayName}` : "Write a message"
+                            }
+                            sending={sending}
+                            onChange={handleChange}
+                            onSubmit={handleSubmit}
+                        />
+                    </>
+                ) : (
+                    <div className="chat-empty">
+                        <span className="chat-empty-icon">
+                            <FaComments />
+                        </span>
+                        <h2>Pick a conversation</h2>
+                        <p>
+                            Choose a chat from the list, or start a new one with the + buttons next to
+                            Direct messages and Groups.
+                        </p>
+                    </div>
+                )}
+            </section>
 
             <NewChatModal
                 show={showNewRecipientModal}
@@ -465,7 +456,7 @@ const ChatPage = () => {
                 allUsers={allUsers}
                 userInfo={userInfo}
             />
-        </Container>
+        </div>
     );
 };
 

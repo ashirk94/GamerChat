@@ -1,35 +1,58 @@
+import { Dropdown } from "react-bootstrap";
+import { FaArrowLeft, FaEllipsisV, FaEraser, FaHashtag, FaTrashAlt } from "react-icons/fa";
+import Avatar from "./Avatar";
 import type { ChatType, RecipientInfo } from "../types";
 
 interface ChatHeaderProps {
 	recipientInfo: RecipientInfo | null;
 	chatType: ChatType;
+	onBack: () => void;
+	onClearChat: () => void;
+	onDeleteChat: () => void;
 }
 
-const ChatHeader = ({ recipientInfo, chatType }: ChatHeaderProps) => {
-	if (!recipientInfo) return null;
+const ChatHeader = ({ recipientInfo, chatType, onBack, onClearChat, onDeleteChat }: ChatHeaderProps) => {
+	const name = recipientInfo?.displayName ?? "";
+	const isGroup = chatType === "group";
 
 	return (
-		<div className="recipient-info text-center mb-3">
-			<div className="chat-type-indicator mb-3">
-				<span
-					className={`badge ${
-						chatType === "group" ? "bg-success" : "bg-secondary"
-					} me-2`}
-					style={{ fontSize: "0.9em", padding: "0.5rem 0.8rem" }}>
-					{chatType === "group" ? "Group Chat" : "Direct Message"}
-				</span>
-			</div>
+		<div className="chat-header">
+			<button
+				type="button"
+				className="btn-icon back-button"
+				onClick={onBack}
+				aria-label="Back to conversations">
+				<FaArrowLeft />
+			</button>
 
-			{recipientInfo.profilePicture && (
-				<img
-					src={recipientInfo.profilePicture}
-					alt="Profile"
-					className="recipient-profile-picture rounded-circle mb-2"
-					style={{ width: "60px", height: "60px" }}
-				/>
+			{isGroup ? (
+				<span className="group-mark">
+					<FaHashtag />
+				</span>
+			) : (
+				<Avatar name={name || "?"} src={recipientInfo?.profilePicture} size={40} />
 			)}
 
-			<h3 className="recipient-name mb-0">{recipientInfo.displayName}</h3>
+			<div className="min-w-0 flex-grow-1">
+				<h2 className="chat-title text-truncate">{name}</h2>
+				<div className="chat-subtitle">{isGroup ? "Group chat" : "Direct message"}</div>
+			</div>
+
+			<Dropdown align="end">
+				<Dropdown.Toggle as="button" className="btn-icon" aria-label="Chat options">
+					<FaEllipsisV />
+				</Dropdown.Toggle>
+				<Dropdown.Menu>
+					<Dropdown.Item as="button" onClick={onClearChat}>
+						<FaEraser className="me-2" />
+						Clear messages
+					</Dropdown.Item>
+					<Dropdown.Item as="button" className="text-danger" onClick={onDeleteChat}>
+						<FaTrashAlt className="me-2" />
+						Delete chat
+					</Dropdown.Item>
+				</Dropdown.Menu>
+			</Dropdown>
 		</div>
 	);
 };

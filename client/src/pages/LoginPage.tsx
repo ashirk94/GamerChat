@@ -1,14 +1,12 @@
 import { useState, useEffect, type FormEvent } from "react";
 import FormContainer from "../components/FormContainer";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Col, Form, Row } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useLoginMutation } from "../slices/usersApiSlice";
 import { setCredentials } from "../slices/authSlice";
 import { getErrorMessage } from "../utils/errorMessage";
-import Loader from "../components/Loader";
-import "../css/login.css";
 
 function LoginPage() {
 	// State variables to store email and password input values
@@ -44,40 +42,45 @@ function LoginPage() {
 	};
 
 	return (
-		<div className="login-page">
-			<FormContainer>
-				<h1 className="sign-up">Log In</h1>
-				<Form onSubmit={submitHandler}>
-					<Form.Group className="my-2" controlId="email">
-						<Form.Label>Email Address</Form.Label>
-						<Form.Control
-							type="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}></Form.Control>
-					</Form.Group>
-					<Form.Group className="my-2" controlId="password">
-						<Form.Label>Password</Form.Label>
-						<Form.Control
-							type="password"
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}></Form.Control>
-					</Form.Group>
+		<FormContainer
+			title="Welcome back"
+			subtitle="Log in to pick up where your squad left off."
+			footer={
+				<>
+					New to GamerChat?{" "}
+					<Link to="/register" className="fw-semibold">
+						Sign up
+					</Link>
+				</>
+			}>
+			<Form onSubmit={submitHandler}>
+				<Form.Group className="mb-3" controlId="email">
+					<Form.Label>Email Address</Form.Label>
+					<Form.Control
+						type="email"
+						placeholder="you@example.com"
+						autoComplete="email"
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+					/>
+				</Form.Group>
+				<Form.Group className="mb-4" controlId="password">
+					<Form.Label>Password</Form.Label>
+					<Form.Control
+						type="password"
+						placeholder="Your password"
+						autoComplete="current-password"
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+					/>
+				</Form.Group>
 
-					{isLoading && <Loader />}
-					<Button type="submit" className="mt-3 w-100">
-						Log In
-					</Button>
-					<Row className="py-3">
-						<Col>
-							New to GamerChat?{" "}
-							<Link to="/register" className="std-link">
-								Sign up
-							</Link>
-						</Col>
-					</Row>
-				</Form>
-			</FormContainer>
-		</div>
+				<Button type="submit" className="w-100 py-2" disabled={isLoading}>
+					{isLoading && <Spinner size="sm" className="me-2" aria-hidden="true" />}
+					Log In
+				</Button>
+			</Form>
+		</FormContainer>
 	);
 }
 

@@ -69,16 +69,13 @@ async function renderChat() {
 	});
 }
 
-const selects = () => screen.getAllByRole("combobox");
-
 async function openDirectChatWithBob() {
-	await screen.findByRole("option", { name: "bob" });
-	fireEvent.change(selects()[1], { target: { value: "bob" } });
+	fireEvent.click(await screen.findByRole("button", { name: "bob" }));
 	await screen.findByText(/hello alice/);
 }
 
 async function openRaidNight() {
-	fireEvent.change(selects()[2], { target: { value: "g1" } });
+	fireEvent.click(await screen.findByRole("button", { name: "Raid Night" }));
 	await screen.findByText(/raid at 9/);
 }
 
@@ -129,6 +126,26 @@ describe("live messages", () => {
 
 		expect(await screen.findByText(/on my way/)).toBeInTheDocument();
 	});
+
+	test("a message from a group we aren't listed in yet refreshes the group list", async () => {
+		await renderChat();
+		await openRaidNight();
+		mockRefetch.mockClear();
+
+		// Handlers from the latest render, which knows the loaded group list
+		const [, , onGroupMessage] = jest.mocked(useSocket).mock.calls.at(-1)!;
+		act(() => {
+			// Known group: no refresh needed
+			onGroupMessage({ _id: "gm3", sender: "bob", recipientGroup: "g1", text: "known", timestamp: now });
+		});
+		expect(mockRefetch).not.toHaveBeenCalled();
+
+		act(() => {
+			// Someone just added us to a new group
+			onGroupMessage({ _id: "gm4", sender: "carol", recipientGroup: "g2", text: "hi", timestamp: now });
+		});
+		expect(mockRefetch).toHaveBeenCalled();
+	});
 });
 
 describe("sending", () => {
@@ -160,14 +177,14 @@ describe("sending", () => {
 
 		expect(await screen.findByText("Recipient not found")).toBeInTheDocument();
 		expect(screen.getByRole("textbox")).toHaveValue("lost message");
-		expect(screen.queryByText(/: lost message/)).not.toBeInTheDocument();
+		expect(screen.queryByText("lost message")).not.toBeInTheDocument(); // only in the input
 	});
 });
 
 describe("deleting a chat", () => {
 	async function clickDeleteChat() {
-		fireEvent.click(document.querySelector(".cog-button")!);
-		fireEvent.click(await screen.findByRole("button", { name: "Delete Chat" }));
+		fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Delete chat" }));
 	}
 
 	test("deleting a group chat calls the group endpoint and clears the view", async () => {

@@ -1,14 +1,7 @@
 import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-	Form,
-	Button,
-	Row,
-	Col,
-	Container,
-	Image,
-	Card
-} from "react-bootstrap";
+import { Form, Button, Row, Col, Container, Alert } from "react-bootstrap";
+import { FaCamera, FaPen } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { getErrorMessage } from "../utils/errorMessage";
@@ -23,8 +16,8 @@ import {
 	logout
 } from "../slices/authSlice";
 import Loader from "../components/Loader";
-import Message from "../components/Message";
-import "../css/profilepage.css";
+import Avatar from "../components/Avatar";
+import type { UserProfile } from "../types";
 
 interface ProfileFormData {
 	displayName: string;
@@ -64,7 +57,6 @@ const ProfilePage = () => {
 	const [profilePicturePreview, setProfilePicturePreview] = useState<
 		string | null
 	>(null);
-	const [successMessage, setSuccessMessage] = useState("");
 
     useEffect(() => {
         if (userInfo) {
@@ -93,24 +85,33 @@ const ProfilePage = () => {
 		}
 	}, [userProfile, dispatch]);
 
+	// Copies the saved profile into the form fields
+	const resetForm = (source: UserProfile) => {
+		setFullName(source.fullName || "");
+		setDisplayName(source.displayName || "");
+		setEmail(source.email || "");
+		setPhone(source.phone || "");
+		setBio(source.bio || "");
+		setLocation(source.location || "");
+		setVisibility(source.visibility || "");
+		setProfilePicture(null);
+		setProfilePicturePreview(
+			source.profilePicture
+				? `data:${source.profilePicture.contentType};base64,${source.profilePicture.data}`
+				: null
+		);
+	};
+
 	useEffect(() => {
 		if (profile) {
-			setFullName(profile.fullName || "");
-			setDisplayName(profile.displayName || "");
-			setEmail(profile.email || "");
-			setPhone(profile.phone || "");
-			setBio(profile.bio || "");
-			setLocation(profile.location || "");
-			setVisibility(profile.visibility || "");
-			if (profile.profilePicture) {
-				setProfilePicturePreview(
-					`data:${profile.profilePicture.contentType};base64,${profile.profilePicture.data}`
-				);
-			} else {
-				setProfilePicturePreview(null); // Ensures no preview is shown if no profile picture
-			}
+			resetForm(profile);
 		}
 	}, [profile]);
+
+	const cancelEdit = () => {
+		if (profile) resetForm(profile);
+		setEditMode(false);
+	};
 
 	const handleProfilePictureChange = (e: ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
@@ -141,7 +142,7 @@ const ProfilePage = () => {
 
 			const res = await updateUserProfile(formData).unwrap();
 			dispatch(setCredentials(res));
-			setSuccessMessage("Profile updated successfully");
+			toast.success("Profile updated");
 			setEditMode(false);
 			setLoading(false); // Set loading to false after update
 		} catch (err) {
@@ -166,195 +167,174 @@ const ProfilePage = () => {
 		await handleProfileUpdate(userData);
 	};
 
-	if (isProfileLoading || isUpdating || loading) return <Loader />;
+	if (isProfileLoading || isUpdating || loading) {
+		return (
+			<div className="page-loader">
+				<Loader />
+			</div>
+		);
+	}
+
+	const details: { label: string; value: string; wide?: boolean }[] = [
+		{ label: "Full Name", value: fullName },
+		{ label: "Phone", value: phone },
+		{ label: "Location", value: location },
+		{ label: "Visibility", value: visibility },
+		{ label: "Bio", value: bio, wide: true }
+	];
 
 	return (
 		<Container className="profile-page">
 			{(profileError || updateError) && (
-				<Message variant="danger">Error loading profile data</Message>
+				<Alert variant="danger" className="profile-card mb-3">
+					Error loading profile data
+				</Alert>
 			)}
-			{successMessage && (
-				<Message variant="success">{successMessage}</Message>
-			)}
-			<Card className="mb-4 gold-card">
-				<Card.Header className="gold-card-header">
-					Profile Information
-				</Card.Header>
-				<Card.Body>
-					<Row className="profile-header mb-3">
-						<Col md={4} className="text-center">
-							{profilePicturePreview ? (
-								<Image
-									src={profilePicturePreview}
-									alt="Profile"
-									roundedCircle
-									fluid
-									className="profile-picture-img"
-									style={{ width: "150px", height: "150px" }}
-								/>
-							) : (
-								<div className="no-profile-picture">
-									No profile picture
-								</div>
-							)}
-							{editMode && (
-								<Form.Group
-									controlId="profilePicture"
-									className="mt-3">
+
+			<article className="profile-card">
+				<div className="profile-banner" />
+				<div className="profile-body">
+					<div className="profile-identity">
+						<Avatar name={displayName || "?"} src={profilePicturePreview} size={104} />
+						{!profilePicturePreview && <span className="visually-hidden">No profile picture</span>}
+						<div className="min-w-0">
+							<h1 className="profile-name text-truncate">{displayName}</h1>
+							<div className="profile-email">{email}</div>
+						</div>
+						{!editMode && (
+							<div className="profile-actions">
+								<Button variant="ghost" onClick={() => setEditMode(true)}>
+									<FaPen className="me-2" size={12} />
+									Edit Profile
+								</Button>
+							</div>
+						)}
+					</div>
+
+					<h2 className="profile-section-title">Profile Information</h2>
+
+					{editMode ? (
+						<Form onSubmit={submitHandler}>
+							<div className="picture-upload">
+								<Avatar name={displayName || "?"} src={profilePicturePreview} size={56} />
+								<Form.Group controlId="profilePicture" className="flex-grow-1">
+									<Form.Label>
+										<FaCamera className="me-2" />
+										Profile picture
+									</Form.Label>
 									<Form.Control
 										type="file"
+										accept="image/*"
 										onChange={(e) =>
-											handleProfilePictureChange(
-												e as ChangeEvent<HTMLInputElement>
-											)
+											handleProfilePictureChange(e as ChangeEvent<HTMLInputElement>)
 										}
 									/>
 								</Form.Group>
-							)}
-						</Col>
-						<Col md={8}>
-							{editMode ? (
-								<Form onSubmit={submitHandler}>
-									<Form.Group
-										controlId="fullName"
-										className="mb-3">
-										<Form.Label>Full Name</Form.Label>
-										<Form.Control
-											type="text"
-											placeholder="Enter full name"
-											value={fullName}
-											onChange={(e) =>
-												setFullName(e.target.value)
-											}
-										/>
-									</Form.Group>
-									<Form.Group
-										controlId="displayName"
-										className="mb-3">
+							</div>
+
+							<Row className="g-3">
+								<Col md={6}>
+									<Form.Group controlId="displayName">
 										<Form.Label>Display Name</Form.Label>
 										<Form.Control
 											type="text"
 											placeholder="Enter display name"
 											value={displayName}
-											onChange={(e) =>
-												setDisplayName(e.target.value)
-											}
+											onChange={(e) => setDisplayName(e.target.value)}
 										/>
 									</Form.Group>
-									<Form.Group
-										controlId="email"
-										className="mb-3">
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="fullName">
+										<Form.Label>Full Name</Form.Label>
+										<Form.Control
+											type="text"
+											placeholder="Enter full name"
+											value={fullName}
+											onChange={(e) => setFullName(e.target.value)}
+										/>
+									</Form.Group>
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="email">
 										<Form.Label>Email Address</Form.Label>
 										<Form.Control
 											type="email"
 											placeholder="Enter email"
 											value={email}
-											onChange={(e) =>
-												setEmail(e.target.value)
-											}
+											onChange={(e) => setEmail(e.target.value)}
 										/>
 									</Form.Group>
-									<Form.Group
-										controlId="phone"
-										className="mb-3">
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="phone">
 										<Form.Label>Phone Number</Form.Label>
 										<Form.Control
 											type="text"
 											placeholder="Enter phone number"
 											value={phone}
-											onChange={(e) =>
-												setPhone(e.target.value)
-											}
+											onChange={(e) => setPhone(e.target.value)}
 										/>
 									</Form.Group>
-									<Form.Group
-										controlId="bio"
-										className="mb-3">
-										<Form.Label>Bio</Form.Label>
-										<Form.Control
-											as="textarea"
-											rows={3}
-											placeholder="Enter bio"
-											value={bio}
-											onChange={(e) =>
-												setBio(e.target.value)
-											}
-										/>
-									</Form.Group>
-									<Form.Group
-										controlId="location"
-										className="mb-3">
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="location">
 										<Form.Label>Location</Form.Label>
 										<Form.Control
 											type="text"
 											placeholder="Enter location"
 											value={location}
-											onChange={(e) =>
-												setLocation(e.target.value)
-											}
+											onChange={(e) => setLocation(e.target.value)}
 										/>
 									</Form.Group>
-									<Form.Group
-										controlId="visibility"
-										className="mb-3">
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="visibility">
 										<Form.Label>Visibility</Form.Label>
-										<Form.Control
-											as="select"
+										<Form.Select
 											value={visibility}
-											onChange={(e) =>
-												setVisibility(e.target.value)
-											}>
-											<option value="Public">
-												Public
-											</option>
-											<option value="Private">
-												Private
-											</option>
-											<option value="Friends Only">
-												Friends Only
-											</option>
-										</Form.Control>
+											onChange={(e) => setVisibility(e.target.value)}>
+											<option value="Public">Public</option>
+											<option value="Private">Private</option>
+											<option value="Friends Only">Friends Only</option>
+										</Form.Select>
 									</Form.Group>
-									<Button
-										type="submit"
-										variant="primary"
-										className="mt-3">
-										Save
-									</Button>
-								</Form>
-							) : (
-								<>
-									<h4>{displayName}</h4>
-									<p>
-										<strong>Full Name:</strong> {fullName}
-									</p>
-									<p>
-										<strong>Email:</strong> {email}
-									</p>
-									<p>
-										<strong>Phone:</strong> {phone}
-									</p>
-									<p>
-										<strong>Bio:</strong> {bio}
-									</p>
-									<p>
-										<strong>Location:</strong> {location}
-									</p>
-									<p>
-										<strong>Visibility:</strong>{" "}
-										{visibility}
-									</p>
-									<Button
-										variant="secondary"
-										onClick={() => setEditMode(true)}>
-										Edit Profile
-									</Button>
-								</>
-							)}
-						</Col>
-					</Row>
-				</Card.Body>
-			</Card>
+								</Col>
+								<Col xs={12}>
+									<Form.Group controlId="bio">
+										<Form.Label>Bio</Form.Label>
+										<Form.Control
+											as="textarea"
+											rows={3}
+											placeholder="Tell people what you play"
+											value={bio}
+											onChange={(e) => setBio(e.target.value)}
+										/>
+									</Form.Group>
+								</Col>
+							</Row>
+
+							<div className="d-flex justify-content-end gap-2 mt-4">
+								<Button variant="link" className="text-muted-soft" onClick={cancelEdit}>
+									Cancel
+								</Button>
+								<Button type="submit" className="px-4">
+									Save
+								</Button>
+							</div>
+						</Form>
+					) : (
+						<dl className="profile-details">
+							{details.map(({ label, value, wide }) => (
+								<div key={label} className={wide ? "wide" : undefined}>
+									<dt>{label}</dt>
+									<dd className={value ? undefined : "empty"}>{value || "Not set"}</dd>
+								</div>
+							))}
+						</dl>
+					)}
+				</div>
+			</article>
 		</Container>
 	);
 };

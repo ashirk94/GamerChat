@@ -1,14 +1,12 @@
 import { useState, useEffect, type FormEvent } from "react";
 import FormContainer from "../components/FormContainer";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Col, Form, Row } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useRegisterMutation } from "../slices/usersApiSlice";
 import { setCredentials } from "../slices/authSlice";
 import { getErrorMessage } from "../utils/errorMessage";
-import Loader from "../components/Loader";
-import "../css/login.css";
 
 function RegisterPage() {
 	// State variables to store form input values
@@ -55,55 +53,65 @@ function RegisterPage() {
 	};
 
 	return (
-		<div className="login-page">
-			<FormContainer>
-				<h1 className="sign-up">Sign Up</h1>
-				<Form onSubmit={submitHandler}>
-					<Form.Group className="my-2" controlId="displayName">
-						<Form.Label>Display Name</Form.Label>
-						<Form.Control
-							type="text"
-							value={displayName}
-							onChange={(e) => setDisplayName(e.target.value)}></Form.Control>
-					</Form.Group>
-					<Form.Group className="my-2" controlId="email">
-						<Form.Label>Email Address</Form.Label>
-						<Form.Control
-							type="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}></Form.Control>
-					</Form.Group>
-					<Form.Group className="my-2" controlId="password">
-						<Form.Label>Password</Form.Label>
-						<Form.Control
-							type="password"
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}></Form.Control>
-					</Form.Group>
-					<Form.Group className="my-2" controlId="confirmPassword">
-						<Form.Label>Confirm Password</Form.Label>
-						<Form.Control
-							type="password"
-							value={confirmPassword}
-							onChange={(e) => setConfirmPassword(e.target.value)}></Form.Control>
-					</Form.Group>
+		<FormContainer
+			title="Create your account"
+			subtitle="Join GamerChat and start messaging your squad."
+			footer={
+				<>
+					Already have an account?{" "}
+					<Link to="/login" className="fw-semibold">
+						Log In
+					</Link>
+				</>
+			}>
+			<Form onSubmit={submitHandler}>
+				<Form.Group className="mb-3" controlId="displayName">
+					<Form.Label>Display Name</Form.Label>
+					<Form.Control
+						type="text"
+						placeholder="How others will see you"
+						autoComplete="username"
+						value={displayName}
+						onChange={(e) => setDisplayName(e.target.value)}
+					/>
+				</Form.Group>
+				<Form.Group className="mb-3" controlId="email">
+					<Form.Label>Email Address</Form.Label>
+					<Form.Control
+						type="email"
+						placeholder="you@example.com"
+						autoComplete="email"
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+					/>
+				</Form.Group>
+				<Form.Group className="mb-3" controlId="password">
+					<Form.Label>Password</Form.Label>
+					<Form.Control
+						type="password"
+						placeholder="Choose a password"
+						autoComplete="new-password"
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+					/>
+				</Form.Group>
+				<Form.Group className="mb-4" controlId="confirmPassword">
+					<Form.Label>Confirm Password</Form.Label>
+					<Form.Control
+						type="password"
+						placeholder="Type it again"
+						autoComplete="new-password"
+						value={confirmPassword}
+						onChange={(e) => setConfirmPassword(e.target.value)}
+					/>
+				</Form.Group>
 
-					{isLoading && <Loader />}
-
-					<Button type="submit" className="mt-3 w-100">
-						Sign Up
-					</Button>
-					<Row className="py-3">
-						<Col>
-							Already have an account?{" "}
-							<Link to="/login" className="std-link">
-								Log In
-							</Link>
-						</Col>
-					</Row>
-				</Form>
-			</FormContainer>
-		</div>
+				<Button type="submit" className="w-100 py-2" disabled={isLoading}>
+					{isLoading && <Spinner size="sm" className="me-2" aria-hidden="true" />}
+					Sign Up
+				</Button>
+			</Form>
+		</FormContainer>
 	);
 }
 

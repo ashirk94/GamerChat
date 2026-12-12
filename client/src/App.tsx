@@ -5,11 +5,13 @@ import "react-toastify/dist/ReactToastify.css";
 
 function App() {
 	return (
-		<>
+		<div className="app-shell">
 			<Header />
-			<ToastContainer />
-			<Outlet />
-		</>
+			<ToastContainer position="bottom-right" theme="dark" autoClose={4000} />
+			<main className="app-main">
+				<Outlet />
+			</main>
+		</div>
 	);
 }
 

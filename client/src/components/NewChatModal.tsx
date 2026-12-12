@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { Modal, Form, Button, Alert } from "react-bootstrap";
+import { useMemo, useState } from "react";
+import { Modal, Form, Button } from "react-bootstrap";
+import Avatar from "./Avatar";
 import type { UserInfo, UserSummary } from "../types";
 
 interface NewChatModalProps {
@@ -10,83 +11,65 @@ interface NewChatModalProps {
 	userInfo: UserInfo | null;
 }
 
-const NewChatModal = ({
-	show,
-	onHide,
-	onSubmit,
-	allUsers = [],
-	userInfo
-}: NewChatModalProps) => {
-	const [newRecipient, setNewRecipient] = useState("");
-	const [error, setError] = useState("");
+const NewChatModal = ({ show, onHide, onSubmit, allUsers = [], userInfo }: NewChatModalProps) => {
+	const [search, setSearch] = useState("");
 
-	const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-		e.preventDefault();
+	// Everyone except yourself, filtered by the search box
+	const people = useMemo(
+		() =>
+			allUsers
+				.filter((user) => user.displayName !== userInfo?.displayName)
+				.filter((user) => user.displayName.toLowerCase().includes(search.trim().toLowerCase())),
+		[allUsers, userInfo, search]
+	);
 
-		// Prevent starting a chat with yourself
-		if (userInfo && newRecipient.trim() === userInfo.displayName) {
-			setError("You cannot start a chat with yourself.");
-			return;
-		}
-		// Validate that the username exists
-		const userExists = allUsers.some(
-			(user) => user.displayName === newRecipient
-		);
-
-		if (!userExists) {
-			setError("User not found. Please enter a valid username.");
-			return;
-		}
-
-		onSubmit(newRecipient);
-		setNewRecipient("");
-		setError("");
+	const handleClose = () => {
+		setSearch("");
 		onHide();
 	};
 
-	const handleClose = () => {
-		setNewRecipient("");
-		setError("");
-		onHide();
+	const startChat = (displayName: string) => {
+		onSubmit(displayName);
+		handleClose();
 	};
 
 	return (
-		<Modal show={show} onHide={handleClose} backdrop="static" keyboard={false}>
+		<Modal show={show} onHide={handleClose} centered>
 			<Modal.Header closeButton>
-				<Modal.Title>Start New Chat</Modal.Title>
+				<Modal.Title as="h2" className="h5">
+					Start a new chat
+				</Modal.Title>
 			</Modal.Header>
 			<Modal.Body>
-				{error && <Alert variant="danger">{error}</Alert>}
-				<Form onSubmit={handleSubmit}>
-					<Form.Group controlId="formNewRecipient">
-						<Form.Label>Select User</Form.Label>
-						<Form.Control
-							as="select"
-							value={newRecipient}
-							onChange={(e) => {
-								setNewRecipient(e.target.value);
-								setError("");
-							}}
-							required
-							autoFocus>
-							<option value="">Select a user...</option>
-							{allUsers.map((user) => (
-								<option key={user._id} value={user.displayName}>
-									{user.displayName}
-								</option>
-							))}
-						</Form.Control>
-					</Form.Group>
-					<div className="mt-3">
-						<Button type="submit" variant="primary" className="me-2">
-							Start Chat
-						</Button>
-						<Button variant="secondary" onClick={handleClose}>
-							Cancel
-						</Button>
-					</div>
-				</Form>
+				<Form.Control
+					type="search"
+					placeholder="Search people"
+					aria-label="Search people"
+					value={search}
+					onChange={(e) => setSearch(e.target.value)}
+					className="mb-3"
+					autoFocus
+				/>
+				<div className="user-pick-list" role="list">
+					{people.length === 0 && <div className="p-3 text-muted-soft">No people found.</div>}
+					{people.map((user) => (
+						<button
+							key={user._id}
+							type="button"
+							role="listitem"
+							className="user-pick"
+							onClick={() => startChat(user.displayName)}>
+							<Avatar name={user.displayName} size={32} />
+							<span className="fw-semibold">{user.displayName}</span>
+						</button>
+					))}
+				</div>
 			</Modal.Body>
+			<Modal.Footer>
+				<Button variant="link" className="text-muted-soft" onClick={handleClose}>
+					Cancel
+				</Button>
+			</Modal.Footer>
 		</Modal>
 	);
 };

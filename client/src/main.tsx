@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "bootstrap/dist/css/bootstrap.min.css";
+import "@fontsource-variable/inter";
+import "./styles/main.scss";
 import {
 	createBrowserRouter,
 	createRoutesFromElements,
@@ -17,10 +18,6 @@ import ChatPage from "./pages/ChatPage";
 import ProfilePage from "./pages/ProfilePage";
 import ErrorPage from "./pages/ErrorPage";
 import ProtectedRoute from "./components/ProtectedRoute";
-import "./css/main.css";
-import "./css/custom.css";
-import "./css/custom.scss";
-import "./css/chat.css";
 
 // Using React Router to route to our pages
 const router = createBrowserRouter(
