@@ -1,9 +1,8 @@
 import type { Server as HttpServer } from "node:http";
-import mongoose from "mongoose";
 import { Server as SocketIoServer } from "socket.io";
 import Group from "./models/GroupModel.js";
-import User, { findUserByDisplayName } from "./models/UserModel.js";
 import { getUserFromToken } from "./middleware/authMiddleware.js";
+import { groupRoom, userRoom } from "./realtime.js";
 import type {
 	ClientToServerEvents,
 	ServerToClientEvents,
@@ -16,13 +15,6 @@ export type ChatServer = SocketIoServer<
 	Record<string, never>,
 	SocketData
 >;
-
-// Rooms are namespaced so a client can never join another user's private room
-// (or a raw socket-id room) via "join-group". User rooms are keyed by the
-// immutable user id, so renaming can't leave a socket listening on a name
-// that someone else later takes.
-const userRoom = (userId: string) => `user:${userId}`;
-const groupRoom = (groupId: string) => `group:${groupId}`;
 
 /** Parses a Cookie header into a name -> value map. */
 export function parseCookies(header: string | undefined): Record<string, string> {
@@ -47,14 +39,17 @@ export function attachSocketServer(
 	allowedOrigins: string[]
 ): ChatServer {
 	const io: ChatServer = new SocketIoServer(httpServer, {
+		// The client connects same-origin (Vite proxies /socket.io in development),
+		// so CORS only matters if the client is served from a different origin.
 		cors: {
 			origin: allowedOrigins,
 			methods: ["GET", "POST"],
-			credentials: true // the browser must send the jwt cookie with the handshake
+			credentials: true
 		}
 	});
 
-	// Authenticate every connection with the same JWT cookie the REST API uses
+	// Authenticate every connection with the same JWT cookie the REST API uses,
+	// and look up the user's groups before the connection is accepted.
 	io.use(async (socket, next) => {
 		try {
 			const token = parseCookies(socket.handshake.headers.cookie).jwt;
@@ -63,106 +58,23 @@ export function attachSocketServer(
 				next(new Error("Not authorized"));
 				return;
 			}
+			const groups = await Group.find({ users: user._id }, "_id");
 			socket.data.userId = user._id.toString();
 			socket.data.displayName = user.displayName;
+			socket.data.groupIds = groups.map((group) => group._id.toString());
 			next();
 		} catch {
 			next(new Error("Not authorized"));
 		}
 	});
 
-	// Display names can change, so resolve the sender's current name per message
-	async function currentDisplayName(userId: string): Promise<string | null> {
-		const user = await User.findById(userId, "displayName");
-		return user ? user.displayName : null;
-	}
-
 	io.on("connection", (socket) => {
-		const { userId } = socket.data;
+		const { userId, groupIds } = socket.data;
 
-		// Each user receives direct messages in their own room (works across tabs)
-		socket.join(userRoom(userId));
-
-		socket.on("chat-message", async (msg) => {
-			if (
-				!msg ||
-				typeof msg.text !== "string" ||
-				typeof msg.recipient !== "string" ||
-				msg.text.trim() === ""
-			) {
-				return;
-			}
-
-			try {
-				const [sender, recipient] = await Promise.all([
-					currentDisplayName(userId),
-					findUserByDisplayName(msg.recipient, "displayName")
-				]);
-				if (!sender || !recipient) return;
-
-				// Sender identity comes from the authenticated socket, never the payload
-				io.to(userRoom(recipient._id.toString()))
-					.to(userRoom(userId))
-					.emit("chat-message", {
-						user: userId,
-						sender,
-						recipient: recipient.displayName,
-						text: msg.text,
-						seen: false,
-						timestamp: new Date().toISOString()
-					});
-			} catch (error) {
-				console.error("Error relaying chat message:", error);
-			}
-		});
-
-		socket.on("join-group", async (groupId) => {
-			try {
-				if (typeof groupId !== "string" || !mongoose.isValidObjectId(groupId)) {
-					return;
-				}
-				const isMember = await Group.exists({ _id: groupId, users: userId });
-				if (isMember) {
-					await socket.join(groupRoom(groupId));
-				}
-			} catch (error) {
-				console.error("Error joining group room:", error);
-			}
-		});
-
-		socket.on("leave-group", (groupId) => {
-			if (typeof groupId === "string") {
-				socket.leave(groupRoom(groupId));
-			}
-		});
-
-		socket.on("group-message", async (msg, groupId) => {
-			if (
-				typeof groupId !== "string" ||
-				!msg ||
-				typeof msg.text !== "string" ||
-				msg.text.trim() === ""
-			) {
-				return;
-			}
-
-			// Only sockets that passed the membership check in "join-group" may post
-			const room = groupRoom(groupId);
-			if (!socket.rooms.has(room)) return;
-
-			try {
-				const sender = await currentDisplayName(userId);
-				if (!sender) return;
-				io.to(room).emit("group-message", {
-					text: msg.text,
-					sender,
-					group: groupId,
-					timestamp: new Date().toISOString()
-				});
-			} catch (error) {
-				console.error("Error relaying group message:", error);
-			}
-		});
+		// Private room for direct messages (one per user, shared by all their tabs),
+		// plus a room per group the user belongs to. Rooms for groups created or
+		// joined later are added by the REST controllers (see realtime.ts).
+		socket.join([userRoom(userId), ...groupIds.map(groupRoom)]);
 	});
 
 	return io;

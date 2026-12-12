@@ -1,0 +1,186 @@
+/**
+ * End-to-end tests against a real (in-memory) MongoDB: messages are sent through
+ * the REST API, saved, and delivered live over Socket.IO.
+ */
+import type { AddressInfo } from "node:net";
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import { io as ioClient, type Socket as ClientSocket } from "socket.io-client";
+import { createChatApp, type ChatApp } from "../app.js";
+import { setChatServer } from "../realtime.js";
+import { seedDemoData, DEMO_GROUP, DEMO_PASSWORD, DEMO_USERS } from "../demo/seed.js";
+
+jest.setTimeout(60_000);
+process.env.JWT_SECRET = "integration-test-secret";
+
+interface Received {
+	event: string;
+	msg: { _id?: string; text?: string; sender?: string; recipient?: string; recipientGroup?: string };
+}
+
+let mongo: MongoMemoryServer;
+let chat: ChatApp;
+let baseUrl: string;
+const cookies: Record<string, string> = {};
+const logs: Record<string, Received[]> = {};
+const sockets: ClientSocket[] = [];
+const GROUP_ID = DEMO_GROUP._id.toString();
+const CAROL_ID = DEMO_USERS[2]._id.toString();
+
+async function login(email: string): Promise<string> {
+	const res = await fetch(`${baseUrl}/api/users/auth`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ email, password: DEMO_PASSWORD })
+	});
+	expect(res.status).toBe(201);
+	return res.headers.get("set-cookie")!.split(";")[0];
+}
+
+// Response bodies are loosely typed: tests assert on their shape directly
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function api(user: string, method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
+	const res = await fetch(`${baseUrl}${path}`, {
+		method,
+		headers: { "Content-Type": "application/json", cookie: cookies[user] },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	return { status: res.status, body: await res.json() };
+}
+
+/** Connects a socket for `user` and records everything it receives under `name`. */
+function listen(user: string, name: string): Promise<void> {
+	const socket = ioClient(baseUrl, {
+		transports: ["websocket"],
+		reconnection: false,
+		forceNew: true,
+		extraHeaders: { cookie: cookies[user] }
+	});
+	sockets.push(socket);
+	logs[name] = [];
+	socket.on("chat-message", (msg) => logs[name].push({ event: "chat-message", msg }));
+	socket.on("group-message", (msg) => logs[name].push({ event: "group-message", msg }));
+	return new Promise((resolve, reject) => {
+		socket.once("connect", () => resolve());
+		socket.once("connect_error", reject);
+	});
+}
+
+const got = (name: string, text: string) => logs[name].filter((r) => r.msg.text === text);
+
+async function waitFor(condition: () => boolean, what: string) {
+	const deadline = Date.now() + 5000;
+	while (!condition()) {
+		if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+		await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+beforeAll(async () => {
+	mongo = await MongoMemoryServer.create();
+	await mongoose.connect(mongo.getUri("gamerchat-integration"));
+	await seedDemoData();
+
+	chat = createChatApp([]);
+	await new Promise<void>((resolve) => chat.httpServer.listen(0, resolve));
+	baseUrl = `http://localhost:${(chat.httpServer.address() as AddressInfo).port}`;
+
+	for (const user of DEMO_USERS) {
+		cookies[user.displayName] = await login(user.email);
+	}
+	await listen("alice", "alice-tab2"); // alice's other browser tab
+	await listen("bob", "bob");
+	await listen("carol", "carol");
+});
+
+afterAll(async () => {
+	sockets.forEach((socket) => socket.disconnect());
+	chat.io.close(); // also closes the HTTP server
+	setChatServer(null);
+	await mongoose.disconnect();
+	await mongo.stop();
+});
+
+describe("direct messages", () => {
+	test("are saved, then delivered live to the recipient and the sender's other tabs", async () => {
+		const res = await api("alice", "POST", "/api/messages", { text: "live hello", recipient: "bob" });
+		expect(res.status).toBe(201);
+		const savedId = res.body._id;
+		expect(savedId).toEqual(expect.any(String));
+
+		await waitFor(() => got("bob", "live hello").length > 0, "bob to receive the message");
+		await waitFor(() => got("alice-tab2", "live hello").length > 0, "alice's other tab");
+		await settle();
+
+		// Exactly one copy each, carrying the saved message's id and real sender
+		expect(got("bob", "live hello")).toEqual([
+			{
+				event: "chat-message",
+				msg: expect.objectContaining({ _id: savedId, sender: "alice", recipient: "bob" })
+			}
+		]);
+		expect(got("alice-tab2", "live hello")).toHaveLength(1);
+		expect(got("carol", "live hello")).toHaveLength(0);
+
+		// And it really was persisted
+		const history = await api("bob", "GET", "/api/messages/bob");
+		expect(history.body.map((m: { _id: string }) => m._id)).toContain(savedId);
+	});
+
+	test("failed sends are not broadcast", async () => {
+		const empty = await api("alice", "POST", "/api/messages", { text: "", recipient: "bob" });
+		const unknown = await api("alice", "POST", "/api/messages", { text: "ghost", recipient: "nobody" });
+		expect(empty.status).toBe(400);
+		expect(unknown.status).toBe(404);
+
+		await settle();
+		expect(got("bob", "")).toHaveLength(0);
+		expect(got("alice-tab2", "ghost")).toHaveLength(0);
+	});
+});
+
+describe("group messages", () => {
+	test("reach online members without the client joining anything", async () => {
+		const res = await api("alice", "POST", `/api/groups/${GROUP_ID}/message`, {
+			message: "raid time"
+		});
+		expect(res.status).toBe(201);
+
+		await waitFor(() => got("bob", "raid time").length > 0, "bob to receive the group message");
+		await settle();
+		expect(got("bob", "raid time")[0]).toEqual({
+			event: "group-message",
+			msg: expect.objectContaining({ _id: res.body._id, sender: "alice", recipientGroup: GROUP_ID })
+		});
+		expect(got("carol", "raid time")).toHaveLength(0); // not a member
+	});
+
+	test("a newly created group is live for its online members immediately", async () => {
+		const created = await api("carol", "POST", "/api/groups", {
+			name: "Carol's Crew",
+			userIds: [DEMO_USERS[1]._id.toString()] // bob
+		});
+		expect(created.status).toBe(201);
+
+		const sent = await api("carol", "POST", `/api/groups/${created.body._id}/message`, {
+			message: "welcome to the crew"
+		});
+		expect(sent.status).toBe(201);
+
+		await waitFor(() => got("bob", "welcome to the crew").length > 0, "bob to receive it");
+		await settle();
+		expect(got("alice-tab2", "welcome to the crew")).toHaveLength(0); // not a member
+	});
+
+	test("a member added later receives live messages without reconnecting", async () => {
+		const added = await api("alice", "PUT", `/api/groups/${GROUP_ID}/add-user`, {
+			userId: CAROL_ID
+		});
+		expect(added.status).toBe(200);
+
+		await api("bob", "POST", `/api/groups/${GROUP_ID}/message`, { message: "hi carol" });
+		await waitFor(() => got("carol", "hi carol").length > 0, "carol to receive it");
+	});
+});

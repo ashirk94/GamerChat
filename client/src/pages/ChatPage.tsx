@@ -17,6 +17,7 @@ import MessageList from "../components/MessageList";
 import NewChatModal from "../components/NewChatModal";
 import NewGroupModal from "../components/NewGroupModal";
 import { useSocket } from "../hooks/useSocket";
+import { getErrorMessage } from "../utils/errorMessage";
 import type {
     ChatMessage,
     ChatType,
@@ -29,6 +30,15 @@ type FormControlChangeEvent = ChangeEvent<
     HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
 >;
 
+// Adds a saved message unless it is already shown. The sender gets each message
+// twice (the API response and the socket broadcast), so this dedupes by _id.
+function appendUnique(messages: ChatMessage[], msg: ChatMessage): ChatMessage[] {
+    if (msg._id && messages.some((m) => m._id === msg._id)) {
+        return messages;
+    }
+    return [...messages, msg];
+}
+
 const ChatPage = () => {
     const { userInfo } = useAppSelector((state) => state.auth);
     const [message, setMessage] = useState("");
@@ -39,6 +49,7 @@ const ChatPage = () => {
     const [recipients, setRecipients] = useState<string[]>([]);
     const [groups, setGroups] = useState<Group[]>([]);
     const [error, setError] = useState<string | null>(null);
+    const [sending, setSending] = useState(false);
     const [showDropdown, setShowDropdown] = useState(false);
     const [showNewRecipientModal, setShowNewRecipientModal] = useState(false);
     const [showNewGroupModal, setShowNewGroupModal] = useState(false);
@@ -70,38 +81,25 @@ const ChatPage = () => {
     const { data: messageData, refetch: refetchMessages } = useGetMessagesQuery(currentUser.displayName);
     const [sendMessage] = useSendMessageMutation();
 
-    // Socket handlers
+    // Socket handlers. They only use functional state updates, so they never act
+    // on stale state; MessageList filters to the open conversation.
     const handleChatMessage = (msg: ChatMessage) => {
-        if (
-            (msg.recipient === selectedRecipient && msg.sender === currentUser.displayName) ||
-            (msg.sender === selectedRecipient && msg.recipient === currentUser.displayName) ||
-            msg.recipientGroup === selectedRecipient
-        ) {
-            setMessages((prevMessages) => {
-                if (prevMessages.some((m) => m._id === msg._id)) {
-                    return prevMessages;
-                }
-                return [...prevMessages, msg];
-            });
-        }
+        setMessages((prevMessages) => appendUnique(prevMessages, msg));
 
-        // Update recipients list
-        const msgRecipient = msg.recipient;
-        if (msgRecipient && !recipients.includes(msgRecipient) && msgRecipient !== currentUser.displayName) {
-            setRecipients((prevRecipients) => [...prevRecipients, msgRecipient]);
-        }
-        if (!recipients.includes(msg.sender) && msg.sender !== currentUser.displayName) {
-            setRecipients((prevRecipients) => [...prevRecipients, msg.sender]);
+        // Make sure the other participant is in the direct-message list
+        const otherUser = msg.sender === currentUser.displayName ? msg.recipient : msg.sender;
+        if (otherUser) {
+            setRecipients((prevRecipients) =>
+                prevRecipients.includes(otherUser) ? prevRecipients : [...prevRecipients, otherUser]
+            );
         }
     };
 
     const handleGroupMessage = (msg: ChatMessage) => {
-        if (msg.group === selectedRecipient) {
-            setMessages((prevMessages) => [...prevMessages, msg]);
-        }
+        setMessages((prevMessages) => appendUnique(prevMessages, msg));
     };
 
-    const socket = useSocket(userInfo, selectedRecipient, handleChatMessage, handleGroupMessage);
+    useSocket(userInfo, handleChatMessage, handleGroupMessage);
 
     // Fetch users for group chat selection
     useEffect(() => {
@@ -132,103 +130,112 @@ const ChatPage = () => {
         }
     }, [messageData]);
 
+    // Load the user's conversations and groups (and reload after a rename)
     useEffect(() => {
-        if (userInfo) {
-            refetchMessages();
-            refetchGroups();
-            
-            // Fetch messages to populate recipients
-            fetch(`/api/messages/${currentUser.displayName}`)
+        refetchMessages();
+        refetchGroups();
+
+        // Fetch messages to populate recipients
+        fetch(`/api/messages/${currentUser.displayName}`)
+            .then((response) => response.json())
+            .then((data: ChatMessage[]) => {
+                const newRecipients = new Set<string | undefined>();
+                data.forEach((msg) => {
+                    if (msg.sender !== currentUser.displayName) {
+                        newRecipients.add(msg.sender);
+                    }
+                    if (msg.recipient !== currentUser.displayName) {
+                        newRecipients.add(msg.recipient);
+                    }
+                });
+                setRecipients([...newRecipients] as string[]);
+            })
+            .catch((error) => console.error("Error fetching messages:", error));
+    }, [currentUser.displayName, refetchMessages, refetchGroups]);
+
+    // Load the open conversation. Responses that arrive after the user has
+    // switched conversations are ignored, so they can't overwrite the new one.
+    useEffect(() => {
+        if (!selectedRecipient || !chatType) {
+            setMessages([]);
+            return;
+        }
+
+        let cancelled = false;
+        const displayName = currentUser.displayName;
+
+        if (chatType === "group") {
+            fetch(`/api/groups/${selectedRecipient}/messages`)
                 .then((response) => response.json())
                 .then((data: ChatMessage[]) => {
-                    const newRecipients = new Set<string | undefined>();
-                    data.forEach((msg) => {
-                        if (msg.sender !== currentUser.displayName) {
-                            newRecipients.add(msg.sender);
-                        }
-                        if (msg.recipient !== currentUser.displayName) {
-                            newRecipients.add(msg.recipient);
-                        }
-                    });
-                    setRecipients([...newRecipients] as string[]);
+                    if (!cancelled) setMessages(data);
+                })
+                .catch((error) => console.error("Error fetching group messages:", error));
+        } else {
+            fetch(`/api/messages/${displayName}`)
+                .then((response) => response.json())
+                .then((data: ChatMessage[]) => {
+                    if (cancelled) return;
+                    const filteredMessages = data.filter(
+                        (msg) =>
+                            (msg.recipient === selectedRecipient && msg.sender === displayName) ||
+                            (msg.sender === selectedRecipient && msg.recipient === displayName)
+                    );
+                    setMessages(filteredMessages);
+
+                    // Mark messages as seen
+                    const unseenMessages = filteredMessages.filter((msg) => !msg.seen);
+                    if (unseenMessages.length > 0) {
+                        unseenMessages.forEach((msg) => (msg.seen = true));
+                        fetch("/api/messages/seen", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ recipient: selectedRecipient })
+                        });
+                    }
                 })
                 .catch((error) => console.error("Error fetching messages:", error));
         }
-    }, [userInfo, refetchMessages, refetchGroups]);
 
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedRecipient, chatType, currentUser.displayName]);
+
+    // Load the header for the open conversation
     useEffect(() => {
-        if (selectedRecipient && userInfo && chatType) {
-            fetchMessagesForRecipient(selectedRecipient);
-            fetchRecipientInfo(selectedRecipient);
-        } else {
-            setMessages([]);
+        if (!selectedRecipient || !chatType) {
             setRecipientInfo(null);
+            return;
         }
-    }, [selectedRecipient, userInfo, chatType]);
+
+        if (chatType === "group") {
+            const group = groups.find((g) => g._id === selectedRecipient);
+            setRecipientInfo(group ? { displayName: group.name } : null);
+            return;
+        }
+
+        let cancelled = false;
+        fetch(`/api/users/user/${encodeURIComponent(selectedRecipient)}`)
+            .then((response) => response.json())
+            .then((data: UserSummary) => {
+                if (cancelled) return;
+                // The server sends the picture already base64-encoded
+                const profilePicture = data.profilePicture
+                    ? `data:${data.profilePicture.contentType};base64,${data.profilePicture.data}`
+                    : undefined;
+                setRecipientInfo({ displayName: data.displayName, profilePicture });
+            })
+            .catch((error) => console.error("Error fetching recipient info:", error));
+
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedRecipient, chatType, groups]);
 
     useEffect(() => {
         scrollToBottom();
     }, [messages]);
-
-    const fetchMessagesForRecipient = (recipient: string) => {
-        if (userInfo && recipient) {
-            const isGroupChat = chatType === "group";
-
-            if (isGroupChat) {
-                fetch(`/api/groups/${recipient}/messages`, {
-                    headers: { Authorization: `Bearer ${userInfo.token}` }
-                })
-                    .then((response) => response.json())
-                    .then((data: ChatMessage[]) => setMessages(data))
-                    .catch((error) => console.error("Error fetching group messages:", error));
-            } else {
-                fetch(`/api/messages/${currentUser.displayName}`)
-                    .then((response) => response.json())
-                    .then((data: ChatMessage[]) => {
-                        const filteredMessages = data.filter(
-                            (msg) =>
-                                (msg.recipient === recipient && msg.sender === currentUser.displayName) ||
-                                (msg.sender === recipient && msg.recipient === currentUser.displayName)
-                        );
-                        setMessages(filteredMessages);
-
-                        // Mark messages as seen
-                        const unseenMessages = filteredMessages.filter((msg) => !msg.seen);
-                        if (unseenMessages.length > 0) {
-                            unseenMessages.forEach((msg) => (msg.seen = true));
-                            fetch("/api/messages/seen", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ recipient })
-                            });
-                        }
-                    })
-                    .catch((error) => console.error("Error fetching messages:", error));
-            }
-        }
-    };
-
-    const fetchRecipientInfo = (recipient: string) => {
-        if (!recipient) return;
-
-        if (chatType === "group") {
-            const group = groups.find((g) => g._id === recipient);
-            if (group) {
-                setRecipientInfo({ displayName: group.name });
-            }
-        } else {
-            fetch(`/api/users/user/${recipient}`)
-                .then((response) => response.json())
-                .then((data: UserSummary) => {
-                    // The server sends the picture already base64-encoded
-                    const profilePicture = data.profilePicture
-                        ? `data:${data.profilePicture.contentType};base64,${data.profilePicture.data}`
-                        : undefined;
-                    setRecipientInfo({ displayName: data.displayName, profilePicture });
-                })
-                .catch((error) => console.error("Error fetching recipient info:", error));
-        }
-    };
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -310,47 +317,42 @@ const ChatPage = () => {
         }
     };
 
+    // Messages are saved through the API first; the server then broadcasts the
+    // saved copy to everyone else. Nothing is shown until it has been stored.
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (message.trim() !== "" && selectedRecipient.trim() !== "" && userInfo && chatType) {
-            if (chatType === "group") {
-                const msg: ChatMessage = {
-                    text: message,
-                    sender: currentUser.displayName,
-                    group: selectedRecipient,
-                    timestamp: new Date().toISOString()
-                };
-                socket?.emit("group-message", msg, selectedRecipient);
-                setMessages((prevMessages) => [...prevMessages, msg]);
-                setMessage("");
+        if (message.trim() === "" || !selectedRecipient || !chatType || sending) {
+            return;
+        }
 
-                await sendMessageToGroup({
-                    groupId: selectedRecipient,
-                    data: { message }
-                }).unwrap();
-            } else {
-                const timestamp = new Date().toISOString();
-                const msg: ChatMessage = {
-                    user: currentUser._id,
-                    text: message,
-                    sender: currentUser.displayName,
-                    recipient: selectedRecipient,
-                    seen: false,
-                    timestamp
-                };
-                socket?.emit("chat-message", msg);
-                setMessages((prevMessages) => [...prevMessages, msg]);
-                setMessage("");
+        setSending(true);
+        try {
+            const saved =
+                chatType === "group"
+                    ? await sendMessageToGroup({
+                          groupId: selectedRecipient,
+                          data: { message }
+                      }).unwrap()
+                    : await sendMessage({ text: message, recipient: selectedRecipient }).unwrap();
 
-                sendMessage({ text: message, recipient: selectedRecipient }).catch((error) => {
-                    console.error("Error sending message:", error);
-                });
+            setMessages((prevMessages) => appendUnique(prevMessages, saved));
+            setMessage("");
+            setError(null);
 
-                if (!recipients.includes(selectedRecipient)) {
-                    setRecipients((prevRecipients) => [...prevRecipients, selectedRecipient]);
-                }
+            if (chatType === "direct") {
+                setRecipients((prevRecipients) =>
+                    prevRecipients.includes(selectedRecipient)
+                        ? prevRecipients
+                        : [...prevRecipients, selectedRecipient]
+                );
             }
+        } catch (err) {
+            // Keep the typed text so the user can retry
+            console.error("Error sending message:", err);
+            setError(getErrorMessage(err) ?? "Message could not be sent. Please try again.");
+        } finally {
+            setSending(false);
         }
     };
 
@@ -431,7 +433,7 @@ const ChatPage = () => {
                             onChange={handleChange}
                             className="msg-submit"
                         />
-                        <Button type="submit" variant="dark">
+                        <Button type="submit" variant="dark" disabled={sending}>
                             Send
                         </Button>
                     </InputGroup>

@@ -14,6 +14,12 @@ export default defineConfig({
 				target: "http://localhost:4000",
 				changeOrigin: true,
 				secure: true
+			},
+			// Real-time messages: the client connects same-origin, as it does in production
+			"/socket.io": {
+				target: "http://localhost:4000",
+				changeOrigin: true,
+				ws: true
 			}
 		}
 	},

@@ -1,36 +1,30 @@
-// Shapes of the payloads relayed over Socket.IO.
-// Clients send text/recipient only; the server fills in the sender identity and timestamp.
+// Socket.IO is used for server -> client delivery only. Clients send messages
+// through the REST API, which saves them and then broadcasts the saved copy.
 
-export interface ChatMessagePayload {
-	user?: string;
+/** A saved message as broadcast to clients (the Message document's JSON). */
+export interface MessagePayload {
+	_id: string;
+	user: string;
 	text: string;
 	sender?: string;
-	recipient: string;
+	recipient?: string;
+	recipientGroup?: string;
 	seen?: boolean;
-	timestamp?: string;
-}
-
-export interface GroupMessagePayload {
-	text: string;
-	sender?: string;
-	group?: string;
-	timestamp?: string;
+	timestamp: string;
+	createdAt?: string;
 }
 
 export interface ServerToClientEvents {
-	"chat-message": (msg: ChatMessagePayload) => void;
-	"group-message": (msg: GroupMessagePayload) => void;
+	"chat-message": (msg: MessagePayload) => void;
+	"group-message": (msg: MessagePayload) => void;
 }
 
-export interface ClientToServerEvents {
-	"chat-message": (msg: ChatMessagePayload) => void;
-	"group-message": (msg: GroupMessagePayload, groupId: string) => void;
-	"join-group": (groupId: string) => void;
-	"leave-group": (groupId: string) => void;
-}
+// Clients emit nothing: there is no client -> server event to spoof or abuse.
+export type ClientToServerEvents = Record<string, never>;
 
 /** Identity attached to each socket by the authentication middleware. */
 export interface SocketData {
 	userId: string;
 	displayName: string;
+	groupIds: string[];
 }

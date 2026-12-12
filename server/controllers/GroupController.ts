@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import Group from "../models/GroupModel.js";
 import User from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
+import { emitGroupMessage, joinGroupRoom } from "../realtime.js";
 import { requireString } from "../utils/validation.js";
 
 // All routes here run behind `protect`. Only members of a group may see or change it.
@@ -71,6 +72,9 @@ const createGroup = asyncHandler(
 			{ $push: { groups: savedGroup._id } }
 		);
 
+		// Members who are online start receiving the group's messages immediately
+		joinGroupRoom(memberIds, savedGroup._id);
+
 		res.status(201).json(savedGroup);
 	}
 );
@@ -105,6 +109,8 @@ const addUserToGroup = asyncHandler(
 
 			user.groups.push(group._id);
 			await user.save();
+
+			joinGroupRoom([user._id], group._id);
 		}
 
 		res.status(200).json(group);
@@ -143,6 +149,8 @@ const sendMessageToGroup = asyncHandler(
 		group.messages.push(newMessage._id);
 		await group.save();
 
+		// Broadcast only after the message is safely stored
+		emitGroupMessage(newMessage, group._id);
 		res.status(201).json(newMessage);
 	}
 );

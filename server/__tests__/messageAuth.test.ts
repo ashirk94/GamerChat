@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
 import messageRoutes from "../routes/MessageRoutes.js";
 import { notFound, errorHandler } from "../middleware/errorMiddleware.js";
-import User from "../models/UserModel.js";
+import User, { findUserByDisplayName } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
 
 process.env.JWT_SECRET = "test-secret";
@@ -14,7 +14,8 @@ const BOB = { _id: "bbbbbbbbbbbbbbbbbbbbbbbb", displayName: "bob" };
 
 jest.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn() }
+	default: { findById: jest.fn() },
+	findUserByDisplayName: jest.fn()
 }));
 
 jest.mock("../models/MessageModel.js", () => {
@@ -50,6 +51,10 @@ beforeEach(() => {
 	jest.spyOn(console, "error").mockImplementation(() => {});
 	jest.mocked(User.findById).mockImplementation(((id: string) =>
 		Promise.resolve([ALICE, BOB].find((u) => u._id === id) ?? null)) as never);
+	jest.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
+		Promise.resolve(
+			[ALICE, BOB].find((u) => u.displayName === name.toLowerCase()) ?? null
+		)) as never);
 	MessageMock.find.mockReturnValue({ sort: jest.fn().mockResolvedValue([]) });
 	MessageMock.deleteMany.mockResolvedValue({});
 	MessageMock.updateMany.mockResolvedValue({});
@@ -94,6 +99,24 @@ describe("message routes use the authenticated user, not client input", () => {
 			text: "hi",
 			seen: false
 		});
+	});
+
+	test("messages to unknown users are rejected and not saved", async () => {
+		const res = await request(app)
+			.post("/api/messages")
+			.set("Cookie", authCookie(ALICE))
+			.send({ text: "hi", recipient: "nobody" });
+		expect(res.status).toBe(404);
+		expect(MessageMock).not.toHaveBeenCalled();
+	});
+
+	test("the recipient's canonical display name is stored", async () => {
+		const res = await request(app)
+			.post("/api/messages")
+			.set("Cookie", authCookie(ALICE))
+			.send({ text: "hi", recipient: "BOB" });
+		expect(res.status).toBe(201);
+		expect(MessageMock).toHaveBeenCalledWith(expect.objectContaining({ recipient: "bob" }));
 	});
 
 	test("clearing only targets the caller's own conversation", async () => {

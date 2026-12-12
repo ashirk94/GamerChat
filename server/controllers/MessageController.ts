@@ -1,6 +1,8 @@
 import asyncHandler from "express-async-handler";
 import type { Request } from "express";
 import Message from "../models/MessageModel.js";
+import { findUserByDisplayName } from "../models/UserModel.js";
+import { emitDirectMessage } from "../realtime.js";
 import { requireString } from "../utils/validation.js";
 
 // All routes here run behind `protect`, so `req.user` is the authenticated caller.
@@ -21,16 +23,25 @@ const saveMessage = asyncHandler(
 	async (req: Request<object, unknown, SaveMessageBody>, res) => {
 		const sender = req.user!;
 		const text = requireString(res, req.body.text, "text");
-		const recipient = requireString(res, req.body.recipient, "recipient");
+		const recipientName = requireString(res, req.body.recipient, "recipient");
+
+		const recipient = await findUserByDisplayName(recipientName, "displayName");
+		if (!recipient) {
+			res.status(404);
+			throw new Error("Recipient not found");
+		}
 
 		const message = new Message({
 			user: sender._id,
 			sender: sender.displayName,
-			recipient,
+			recipient: recipient.displayName,
 			text,
 			seen: false
 		});
 		const savedMessage = await message.save();
+
+		// Broadcast only after the message is safely stored
+		emitDirectMessage(savedMessage, sender._id, recipient._id);
 		res.status(201).json(savedMessage);
 	}
 );

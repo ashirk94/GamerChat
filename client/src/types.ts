@@ -72,9 +72,5 @@ export interface ServerToClientEvents {
 	"group-message": (msg: ChatMessage) => void;
 }
 
-export interface ClientToServerEvents {
-	"chat-message": (msg: ChatMessage) => void;
-	"group-message": (msg: ChatMessage, groupName: string) => void;
-	"join-group": (groupName: string) => void;
-	"leave-group": (groupName: string) => void;
-}
+// The socket is receive-only; messages are sent through the REST API
+export type ClientToServerEvents = Record<string, never>;

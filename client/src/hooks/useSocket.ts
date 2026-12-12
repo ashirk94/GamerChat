@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { io, type Socket } from "socket.io-client";
 import type {
 	ChatMessage,
@@ -9,36 +9,42 @@ import type {
 
 export type ChatSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-// NOTE: onMessage/onGroupMessage are captured once per userInfo change (see the
-// dependency array), so they see stale state from the render that created the socket.
+/**
+ * Subscribes to real-time messages for the logged-in user.
+ *
+ * The socket only receives: messages are sent through the REST API, which saves
+ * them and then broadcasts the saved copy (with its _id) to the right users.
+ *
+ * Handlers are read through refs, so the socket always calls the latest ones
+ * and never sees stale component state, without reconnecting on every render.
+ */
 export const useSocket = (
 	userInfo: UserInfo | null,
-	selectedRecipient: string,
 	onMessage: (msg: ChatMessage) => void,
 	onGroupMessage: (msg: ChatMessage) => void
-): ChatSocket | null => {
-	const [socket, setSocket] = useState<ChatSocket | null>(null);
+): void => {
+	const onMessageRef = useRef(onMessage);
+	const onGroupMessageRef = useRef(onGroupMessage);
+	onMessageRef.current = onMessage;
+	onGroupMessageRef.current = onGroupMessage;
+
+	const userId = userInfo?._id;
 
 	useEffect(() => {
-		// The server authenticates the handshake with the httpOnly jwt cookie,
-		// so cookies must be sent with this cross-origin connection.
-		const newSocket: ChatSocket = io("http://localhost:4000", {
-			withCredentials: true
-		});
-		setSocket(newSocket);
+		if (!userId) return;
 
-		newSocket.on("connect_error", (error) => {
+		// Same-origin connection (Vite proxies /socket.io in development); the
+		// server authenticates it with the httpOnly jwt cookie.
+		const socket: ChatSocket = io();
+
+		socket.on("connect_error", (error) => {
 			console.error("Socket connection failed:", error.message);
 		});
-
-		newSocket.on("chat-message", onMessage);
-		newSocket.on("group-message", onGroupMessage);
+		socket.on("chat-message", (msg) => onMessageRef.current(msg));
+		socket.on("group-message", (msg) => onGroupMessageRef.current(msg));
 
 		return () => {
-			newSocket.disconnect();
+			socket.disconnect();
 		};
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [userInfo]);
-
-	return socket;
+	}, [userId]);
 };
