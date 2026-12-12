@@ -1,7 +1,7 @@
 import type { Types } from "mongoose";
 import type { MessageDocument } from "./models/MessageModel.js";
 import type { ChatServer } from "./socket.js";
-import type { FriendsEvent, MessagePayload } from "./types/socket.js";
+import type { FriendsEvent, GroupsEvent, MessagePayload } from "./types/socket.js";
 
 // Real-time fan-out used by the REST controllers. Messages are only broadcast
 // after they have been saved, so every live message carries its database _id
@@ -47,6 +47,18 @@ export function emitGroupMessage(message: MessageDocument, groupId: Id): void {
 export function emitFriendsUpdate(userId: Id, event: FriendsEvent): void {
 	if (!io) return;
 	io.to(userRoom(userId)).emit("friends-updated", event);
+}
+
+/** Tells a user (in every open tab) that one of their groups changed. */
+export function emitGroupsUpdate(userId: Id, event: GroupsEvent): void {
+	if (!io) return;
+	io.to(userRoom(userId)).emit("groups-updated", event);
+}
+
+/** Removes these users' connected sockets from a group's room (left or removed). */
+export function leaveGroupRoom(userIds: Id[], groupId: Id): void {
+	if (!io || userIds.length === 0) return;
+	io.in(userIds.map(userRoom)).socketsLeave(groupRoom(groupId));
 }
 
 /** Adds the connected sockets of these users to a group's room (new group or new member). */

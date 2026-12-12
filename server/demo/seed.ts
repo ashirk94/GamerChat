@@ -10,20 +10,64 @@ export const DEMO_PASSWORD = "password123";
 
 // Fixed ids so a demo login cookie stays valid across server restarts
 export const DEMO_USERS = [
-	{ _id: new ObjectId("000000000000000000000a11"), displayName: "alice", email: "alice@demo.test" },
-	{ _id: new ObjectId("000000000000000000000b0b"), displayName: "bob", email: "bob@demo.test" },
-	{ _id: new ObjectId("000000000000000000000ca1"), displayName: "carol", email: "carol@demo.test" }
+	{
+		_id: new ObjectId("000000000000000000000a11"),
+		displayName: "Aisha",
+		email: "aisha@demo.test",
+		fullName: "Aisha Rahman",
+		location: "Toronto, Canada",
+		bio: "Raid leader and healer main. Always up for a late-night dungeon.",
+		visibility: "Public"
+	},
+	{
+		_id: new ObjectId("000000000000000000000b0b"),
+		displayName: "Mateo",
+		email: "mateo@demo.test",
+		fullName: "Mateo García",
+		location: "Mexico City, Mexico",
+		bio: "Tank, shot-caller, and part-time speedrunner.",
+		visibility: "Public"
+	},
+	{
+		_id: new ObjectId("000000000000000000000ca1"),
+		displayName: "Mei",
+		email: "mei@demo.test",
+		fullName: "Mei Chen",
+		location: "Singapore",
+		bio: "Strategy games, rhythm games, and anything with a leaderboard.",
+		visibility: "Friends Only"
+	},
+	{
+		_id: new ObjectId("000000000000000000000d01"),
+		displayName: "Priya",
+		email: "priya@demo.test",
+		fullName: "Priya Patel",
+		location: "Bengaluru, India",
+		bio: "Competitive FPS. Looking for a duo partner.",
+		visibility: "Private"
+	},
+	{
+		_id: new ObjectId("000000000000000000000e01"),
+		displayName: "Kwame",
+		email: "kwame@demo.test",
+		fullName: "Kwame Mensah",
+		location: "Accra, Ghana",
+		bio: "Fighting games and co-op RPGs. Say hi!",
+		visibility: "Public"
+	}
 ] as const;
 
-const [alice, bob, carol] = DEMO_USERS;
+type DemoUser = (typeof DEMO_USERS)[number];
+const [aisha, mateo, mei, priya, kwame] = DEMO_USERS;
 
 export const DEMO_GROUP = {
 	_id: new ObjectId("0000000000000000000009a1"),
 	name: "Raid Night",
-	members: [alice, bob] // carol is deliberately NOT a member
+	owner: aisha,
+	members: [aisha, mateo] // Mei is deliberately NOT a member
 };
 
-// A tiny 1x1 PNG so profile pictures can be checked in the chat header
+// A tiny 1x1 PNG so profile pictures can be checked in the UI
 const TINY_PNG = Buffer.from(
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 	"base64"
@@ -33,7 +77,13 @@ function minutesAgo(minutes: number): Date {
 	return new Date(Date.now() - minutes * 60_000);
 }
 
-/** Populates an empty database with users, a group, and conversations to test against. */
+/**
+ * Populates an empty database with users, friendships, a group, and conversations.
+ *
+ * Friends: Aisha–Mateo, Aisha–Kwame, Mateo–Mei, Mateo–Priya.
+ * Pending requests: Mei → Aisha, Priya → Kwame.
+ * Profiles: Mei is "Friends Only" and Priya is "Private", to show visibility.
+ */
 export async function seedDemoData(): Promise<void> {
 	// Build indexes first so uniqueness rules (e.g. display names) apply immediately
 	await Promise.all([User.init(), Group.init(), Message.init(), Friendship.init()]);
@@ -43,23 +93,30 @@ export async function seedDemoData(): Promise<void> {
 		await new User({
 			...user,
 			password: DEMO_PASSWORD,
-			fullName: user.displayName[0].toUpperCase() + user.displayName.slice(1),
-			bio: `Demo account for ${user.displayName}`,
 			phone: "555-0100",
-			groups: DEMO_GROUP.members.some((m) => m._id.equals(user._id))
-				? [DEMO_GROUP._id]
-				: [],
-			profilePicture:
-				user === bob ? { data: TINY_PNG, contentType: "image/png" } : undefined
+			groups: DEMO_GROUP.members.some((m) => m._id.equals(user._id)) ? [DEMO_GROUP._id] : [],
+			profilePicture: user === mateo ? { data: TINY_PNG, contentType: "image/png" } : undefined
 		}).save();
 	}
 
-	const direct = (
-		from: (typeof DEMO_USERS)[number],
-		to: (typeof DEMO_USERS)[number],
-		text: string,
-		minutes: number
-	) => ({
+	const friendship = (requester: DemoUser, recipient: DemoUser, accepted: boolean) => ({
+		requester: requester._id,
+		recipient: recipient._id,
+		pairKey: pairKeyFor(requester._id, recipient._id),
+		status: accepted ? "accepted" : "pending",
+		acceptedAt: accepted ? minutesAgo(24 * 60) : undefined
+	});
+
+	await Friendship.insertMany([
+		friendship(aisha, mateo, true),
+		friendship(kwame, aisha, true),
+		friendship(mateo, mei, true),
+		friendship(priya, mateo, true),
+		friendship(mei, aisha, false),
+		friendship(priya, kwame, false)
+	]);
+
+	const direct = (from: DemoUser, to: DemoUser, text: string, minutes: number) => ({
 		user: from._id,
 		sender: from.displayName,
 		recipient: to.displayName,
@@ -69,11 +126,7 @@ export async function seedDemoData(): Promise<void> {
 		createdAt: minutesAgo(minutes)
 	});
 
-	const groupMessage = (
-		from: (typeof DEMO_USERS)[number],
-		text: string,
-		minutes: number
-	) => ({
+	const groupMessage = (from: DemoUser, text: string, minutes: number) => ({
 		user: from._id,
 		sender: from.displayName,
 		recipientGroup: DEMO_GROUP._id.toString(),
@@ -84,41 +137,24 @@ export async function seedDemoData(): Promise<void> {
 	});
 
 	await Message.insertMany([
-		direct(alice, bob, "Hey bob, you on tonight?", 30),
-		direct(bob, alice, "Yep, after 8", 28),
-		direct(bob, carol, "Carol, this is a private message between bob and carol", 20),
-		direct(carol, bob, "Alice should never be able to read this", 19)
+		direct(aisha, mateo, "Hey Mateo, you on tonight?", 30),
+		direct(mateo, aisha, "Yep, after 8", 28),
+		direct(mateo, mei, "Mei, this is a private message between Mateo and Mei", 20),
+		direct(mei, mateo, "Aisha should never be able to read this", 19),
+		direct(kwame, aisha, "GG last night! Same time tomorrow?", 45),
+		direct(priya, mateo, "Want to duo queue later?", 12)
 	]);
 
 	const groupMessages = await Message.insertMany([
-		groupMessage(alice, "Raid starts at 9", 15),
-		groupMessage(bob, "I'll bring the healer", 14)
+		groupMessage(aisha, "Raid starts at 9", 15),
+		groupMessage(mateo, "I'll bring the healer", 14)
 	]);
 
 	await new Group({
 		_id: DEMO_GROUP._id,
 		name: DEMO_GROUP.name,
 		users: DEMO_GROUP.members.map((m) => m._id),
-		createdBy: alice._id,
+		createdBy: DEMO_GROUP.owner._id,
 		messages: groupMessages.map((m) => m._id)
 	}).save();
-
-	// Friends: alice-bob and bob-carol are friends; carol has asked alice
-	const friendship = (
-		requester: (typeof DEMO_USERS)[number],
-		recipient: (typeof DEMO_USERS)[number],
-		accepted: boolean
-	) => ({
-		requester: requester._id,
-		recipient: recipient._id,
-		pairKey: pairKeyFor(requester._id, recipient._id),
-		status: accepted ? "accepted" : "pending",
-		acceptedAt: accepted ? minutesAgo(60) : undefined
-	});
-
-	await Friendship.insertMany([
-		friendship(alice, bob, true),
-		friendship(bob, carol, true),
-		friendship(carol, alice, false)
-	]);
 }

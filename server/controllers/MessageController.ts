@@ -3,6 +3,7 @@ import type { Request } from "express";
 import Message from "../models/MessageModel.js";
 import { findUserByDisplayName } from "../models/UserModel.js";
 import { emitDirectMessage } from "../realtime.js";
+import { areFriends } from "../utils/friends.js";
 import { requireString } from "../utils/validation.js";
 
 // All routes here run behind `protect`, so `req.user` is the authenticated caller.
@@ -29,6 +30,14 @@ const saveMessage = asyncHandler(
 		if (!recipient) {
 			res.status(404);
 			throw new Error("Recipient not found");
+		}
+
+		// Direct messages are only allowed between friends
+		if (!(await areFriends(sender._id, recipient._id))) {
+			res.status(403);
+			throw new Error(
+				`You can only message friends. Send ${recipient.displayName} a friend request first.`
+			);
 		}
 
 		const message = new Message({

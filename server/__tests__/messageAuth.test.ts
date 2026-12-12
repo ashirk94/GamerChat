@@ -6,6 +6,7 @@ import messageRoutes from "../routes/MessageRoutes.js";
 import { notFound, errorHandler } from "../middleware/errorMiddleware.js";
 import User, { findUserByDisplayName } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
+import { areFriends } from "../utils/friends.js";
 
 process.env.JWT_SECRET = "test-secret";
 
@@ -17,6 +18,8 @@ jest.mock("../models/UserModel.js", () => ({
 	default: { findById: jest.fn() },
 	findUserByDisplayName: jest.fn()
 }));
+
+jest.mock("../utils/friends.js", () => ({ areFriends: jest.fn() }));
 
 jest.mock("../models/MessageModel.js", () => {
 	const MockMessage = jest.fn().mockImplementation((doc: object) => ({
@@ -51,6 +54,7 @@ beforeEach(() => {
 	jest.spyOn(console, "error").mockImplementation(() => {});
 	jest.mocked(User.findById).mockImplementation(((id: string) =>
 		Promise.resolve([ALICE, BOB].find((u) => u._id === id) ?? null)) as never);
+	jest.mocked(areFriends).mockResolvedValue(true); // alice and bob are friends
 	jest.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
 		Promise.resolve(
 			[ALICE, BOB].find((u) => u.displayName === name.toLowerCase()) ?? null
@@ -99,6 +103,17 @@ describe("message routes use the authenticated user, not client input", () => {
 			text: "hi",
 			seen: false
 		});
+	});
+
+	test("messages to someone who isn't a friend are refused and not saved", async () => {
+		jest.mocked(areFriends).mockResolvedValue(false);
+		const res = await request(app)
+			.post("/api/messages")
+			.set("Cookie", authCookie(ALICE))
+			.send({ text: "hi", recipient: "bob" });
+		expect(res.status).toBe(403);
+		expect(res.body.message).toMatch(/only message friends/);
+		expect(MessageMock).not.toHaveBeenCalled();
 	});
 
 	test("messages to unknown users are rejected and not saved", async () => {

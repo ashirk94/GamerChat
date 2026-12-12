@@ -45,9 +45,9 @@ console.log(`
 ${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email}`).join("\n")}
 
 [demo] Things to try:
-         - alice and bob share the group "${DEMO_GROUP.name}"; carol is not a member
-         - bob and carol have a private conversation alice must not be able to read
-         - registering or renaming to "Alice" (any case) should be rejected
-         - renaming keeps your message history
-         - alice has a pending friend request from carol (see the Friends page)
+         - Aisha and Mateo share the group "${DEMO_GROUP.name}" (Aisha owns it); Mei is not a member
+         - Aisha has a friend request from Mei; Kwame has one from Priya
+         - you can only message friends: Aisha can message Mateo and Kwame, but not Priya
+         - Mei's profile is "Friends Only" and Priya's is "Private"
+         - "Forgot password?" prints the reset link here, since no email server is set up
 `);

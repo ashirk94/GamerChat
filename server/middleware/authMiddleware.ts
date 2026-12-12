@@ -10,7 +10,13 @@ import { getJwtSecret, type JwtPayload } from "../utils/generateToken.js";
  */
 export async function getUserFromToken(token: string): Promise<UserDocument | null> {
 	const decoded = jwt.verify(token, getJwtSecret()) as JwtPayload;
-	return User.findById(decoded.id, "-password");
+	const user = await User.findById(decoded.id, "-password");
+
+	// Resetting the password signs out every session that logged in before it
+	if (user?.passwordChangedAt && (decoded.iat ?? 0) * 1000 < user.passwordChangedAt.getTime()) {
+		return null;
+	}
+	return user;
 }
 
 const protect = asyncHandler(async (req, res, next) => {

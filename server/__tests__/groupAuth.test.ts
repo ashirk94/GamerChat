@@ -8,6 +8,7 @@ import { notFound, errorHandler } from "../middleware/errorMiddleware.js";
 import User from "../models/UserModel.js";
 import Group from "../models/GroupModel.js";
 import Message from "../models/MessageModel.js";
+import { areFriends, friendsAmong } from "../utils/friends.js";
 
 process.env.JWT_SECRET = "test-secret";
 
@@ -27,6 +28,9 @@ jest.mock("../models/GroupModel.js", () => {
 	Object.assign(MockGroup, { findOne: jest.fn(), find: jest.fn() });
 	return { __esModule: true, default: MockGroup };
 });
+
+// alice's only friend is bob
+jest.mock("../utils/friends.js", () => ({ areFriends: jest.fn(), friendsAmong: jest.fn() }));
 
 jest.mock("../models/MessageModel.js", () => {
 	const MockMessage = jest.fn();
@@ -62,6 +66,10 @@ beforeEach(() => {
 			users.filter((u) => filter._id.$in.includes(u._id.toString()))
 		)) as never);
 	jest.mocked(User.updateMany).mockResolvedValue({} as never);
+	jest.mocked(friendsAmong).mockImplementation(async (_me, others) =>
+		new Set(others.map(String).filter((id) => id === BOB._id.toString()))
+	);
+	jest.mocked(areFriends).mockImplementation(async (_a, b) => String(b) === BOB._id.toString());
 
 	// Group.findOne({ _id, users: callerId }) only matches for members
 	GroupMock.findOne.mockImplementation((filter: { _id: string; users: unknown }) => {
@@ -164,16 +172,28 @@ describe("group routes require membership", () => {
 });
 
 describe("group creation", () => {
-	test("the creator is always a member and unknown ids are dropped", async () => {
+	test("the creator is always a member", async () => {
 		const res = await request(app)
 			.post("/api/groups")
 			.set("Cookie", authCookie(ALICE))
-			.send({ name: "squad", userIds: [BOB._id.toString(), oid().toString()] });
+			.send({ name: "squad", userIds: [BOB._id.toString()] });
 		expect(res.status).toBe(201);
 		const created = GroupMock.mock.calls[0][0] as { users: mongoose.Types.ObjectId[] };
 		expect(created.users.map(String).sort()).toEqual(
 			[ALICE._id.toString(), BOB._id.toString()].sort()
 		);
+	});
+
+	test("only friends can be put in a group (unknown ids included)", async () => {
+		for (const id of [MALLORY._id.toString(), oid().toString()]) {
+			const res = await request(app)
+				.post("/api/groups")
+				.set("Cookie", authCookie(ALICE))
+				.send({ name: "squad", userIds: [BOB._id.toString(), id] });
+			expect(res.status).toBe(400);
+			expect(res.body.message).toBe("You can only add friends to a group");
+		}
+		expect(GroupMock).not.toHaveBeenCalled();
 	});
 
 	test("malformed member lists are rejected", async () => {

@@ -13,6 +13,13 @@ if (missing.length > 0) {
 	process.exit(1);
 }
 
+if (process.env.NODE_ENV === "production" && !process.env.APP_URL) {
+	console.warn(
+		"APP_URL is not set, so password reset emails will link to http://localhost:3000. " +
+			"Set APP_URL to the site's public address."
+	);
+}
+
 try {
 	await connectDatabase(process.env.DB_CONNECTION!);
 } catch (error) {

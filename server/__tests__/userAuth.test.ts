@@ -16,6 +16,12 @@ jest.mock("../models/UserModel.js", () => ({
 	findUserByDisplayName: jest.fn()
 }));
 
+jest.mock("../models/FriendshipModel.js", () => ({
+	__esModule: true,
+	default: { findOne: jest.fn().mockResolvedValue(null) },
+	pairKeyFor: (a: unknown, b: unknown) => [String(a), String(b)].sort().join(":")
+}));
+
 jest.mock("../models/MessageModel.js", () => ({
 	__esModule: true,
 	default: { updateMany: jest.fn() }
@@ -83,19 +89,21 @@ describe("user lookups do not leak private data", () => {
 		expect(res.status).toBe(401);
 	});
 
-	test("a user lookup returns only public fields", async () => {
+	test("a user lookup never includes private fields", async () => {
 		const res = await request(app)
 			.get("/api/users/user/bob")
 			.set("Cookie", authCookie(alice));
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual({
+		expect(res.body).toMatchObject({
 			_id: bob._id.toString(),
 			displayName: "bob",
+			relationship: "none",
 			profilePicture: {
 				data: Buffer.from("png-bytes").toString("base64"),
 				contentType: "image/png"
 			}
 		});
+		expect(JSON.stringify(res.body)).not.toMatch(/password|hash|email|phone|example\.com|555-0100/);
 	});
 
 	test("the user directory returns only ids and display names", async () => {

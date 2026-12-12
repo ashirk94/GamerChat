@@ -24,6 +24,12 @@ export interface IUser {
 	location?: string;
 	visibility: string;
 	groups: Types.ObjectId[];
+	/** SHA-256 of the current password reset token (the token itself is only emailed). */
+	passwordResetTokenHash?: string;
+	passwordResetExpires?: Date;
+	/** Login tokens issued before this time are rejected (set on password reset). */
+	passwordChangedAt?: Date;
+	createdAt?: Date;
 }
 
 export interface IUserMethods {
@@ -61,7 +67,10 @@ const UserSchema = new Schema<IUser, UserModelType, IUserMethods>(
 				type: Schema.Types.ObjectId,
 				ref: "Group"
 			}
-		]
+		],
+		passwordResetTokenHash: { type: String, select: false, index: true, sparse: true },
+		passwordResetExpires: { type: Date, select: false },
+		passwordChangedAt: Date
 	},
 	{ timestamps: true }
 );

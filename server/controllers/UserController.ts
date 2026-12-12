@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { Types } from "mongoose";
 import User, { findUserByDisplayName } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
+import Friendship, { pairKeyFor } from "../models/FriendshipModel.js";
 import generateToken from "../utils/generateToken.js";
 import { publicUser, serializeProfilePicture } from "../utils/publicUser.js";
 import {
@@ -236,20 +237,50 @@ const getUserProfile = asyncHandler(async (req, res, next) => {
 	}
 });
 
-// Public view of another user: only what the chat UI needs, never private fields
+// Another user's profile, as the caller is allowed to see it. Name and picture
+// are always visible; full name, bio, and location follow the user's visibility
+// setting (Public: everyone, Friends Only: friends, Private: only themselves).
+// Email and phone are never shown to other users.
 const getUserByDisplayName = asyncHandler(
 	async (req: Request<{ displayName: string }>, res) => {
+		const me = req.user!;
 		const user = await findUserByDisplayName(
 			req.params.displayName,
-			"displayName profilePicture"
+			"displayName profilePicture fullName bio location visibility createdAt"
 		);
 
-		if (user) {
-			res.json(publicUser(user));
-		} else {
+		if (!user) {
 			res.status(404);
 			throw new Error("User not found");
 		}
+
+		const isSelf = user._id.equals(me._id);
+		const friendship = isSelf
+			? null
+			: await Friendship.findOne({ pairKey: pairKeyFor(me._id, user._id) });
+
+		let relationship: "self" | "friends" | "incoming" | "outgoing" | "none" = "none";
+		if (isSelf) relationship = "self";
+		else if (friendship?.status === "accepted") relationship = "friends";
+		else if (friendship) relationship = friendship.requester.equals(me._id) ? "outgoing" : "incoming";
+
+		const visibility = user.visibility || "Public";
+		const canSeeDetails =
+			isSelf ||
+			visibility === "Public" ||
+			(visibility === "Friends Only" && relationship === "friends");
+
+		res.json({
+			...publicUser(user),
+			memberSince: user.createdAt,
+			visibility,
+			relationship,
+			requestId:
+				friendship && friendship.status === "pending" ? friendship._id.toString() : undefined,
+			details: canSeeDetails
+				? { fullName: user.fullName ?? "", bio: user.bio ?? "", location: user.location ?? "" }
+				: null
+		});
 	}
 );
 

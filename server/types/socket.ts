@@ -23,10 +23,19 @@ export interface FriendsEvent {
 	user?: string;
 }
 
+/** Tells a user one of their groups changed, or that they were added or removed. */
+export interface GroupsEvent {
+	/** "removed" means someone else removed you; "left" is you leaving (from another tab). */
+	type: "added" | "removed" | "left" | "updated";
+	groupId: string;
+	groupName?: string;
+}
+
 export interface ServerToClientEvents {
 	"chat-message": (msg: MessagePayload) => void;
 	"group-message": (msg: MessagePayload) => void;
 	"friends-updated": (event: FriendsEvent) => void;
+	"groups-updated": (event: GroupsEvent) => void;
 }
 
 // Clients emit nothing: there is no client -> server event to spoof or abuse.

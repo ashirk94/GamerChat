@@ -30,7 +30,7 @@ describe("routing", () => {
 });
 
 describe("authentication is enforced on every protected route", () => {
-	const protectedRoutes: [method: "get" | "post" | "put", path: string][] = [
+	const protectedRoutes: [method: "get" | "post" | "put" | "patch" | "delete", path: string][] = [
 		["get", "/api/users"],
 		["get", "/api/users/profile"],
 		["put", "/api/users/profile"],
@@ -46,7 +46,16 @@ describe("authentication is enforced on every protected route", () => {
 		["put", "/api/groups/0000000000000000000009a1/add-user"],
 		["get", "/api/groups/0000000000000000000009a1/messages"],
 		["post", "/api/groups/0000000000000000000009a1/message"],
-		["post", "/api/groups/0000000000000000000009a1/delete"]
+		["post", "/api/groups/0000000000000000000009a1/delete"],
+		["patch", "/api/groups/0000000000000000000009a1"],
+		["post", "/api/groups/0000000000000000000009a1/leave"],
+		["delete", "/api/groups/0000000000000000000009a1/members/000000000000000000000b0b"],
+		["get", "/api/friends"],
+		["post", "/api/friends/requests"],
+		["post", "/api/friends/requests/000000000000000000000001/accept"],
+		["post", "/api/friends/requests/000000000000000000000001/decline"],
+		["delete", "/api/friends/requests/000000000000000000000001"],
+		["delete", "/api/friends/000000000000000000000b0b"]
 	];
 
 	test.each(protectedRoutes)("%s %s without a login returns 401", async (method, path) => {

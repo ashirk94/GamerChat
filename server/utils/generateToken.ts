@@ -4,6 +4,8 @@ import type { Types } from "mongoose";
 
 export interface JwtPayload {
 	id: string;
+	/** Issued-at time in seconds, added by jsonwebtoken. */
+	iat?: number;
 }
 
 export function getJwtSecret(): string {
