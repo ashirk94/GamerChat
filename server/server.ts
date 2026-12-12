@@ -2,7 +2,23 @@ import "dotenv/config.js";
 import connectDatabase from "./config/database.js";
 import { createChatApp } from "./app.js";
 
-connectDatabase();
+// Refuse to start without the settings every request depends on
+const REQUIRED_ENV = ["DB_CONNECTION", "JWT_SECRET"] as const;
+const missing = REQUIRED_ENV.filter((name) => !process.env[name]);
+if (missing.length > 0) {
+	console.error(
+		`Missing required environment variables: ${missing.join(", ")}.\n` +
+			"Set them in a .env file, or run `npm run demo` to try the app without one."
+	);
+	process.exit(1);
+}
+
+try {
+	await connectDatabase(process.env.DB_CONNECTION!);
+} catch (error) {
+	console.error("Could not connect to MongoDB, shutting down:", error);
+	process.exit(1);
+}
 
 const { httpServer } = createChatApp();
 

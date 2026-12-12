@@ -4,9 +4,11 @@ import { Container, Form, Button, InputGroup } from "react-bootstrap";
 import {
     useGetGroupsQuery,
     useCreateGroupMutation,
+    useDeleteGroupHistoryMutation,
     useSendMessageToGroupMutation
 } from "../slices/groupsApiSlice";
 import {
+    useDeleteMessagesMutation,
     useGetMessagesQuery,
     useSendMessageMutation
 } from "../slices/messagesApiSlice";
@@ -80,6 +82,8 @@ const ChatPage = () => {
     const [sendMessageToGroup] = useSendMessageToGroupMutation();
     const { data: messageData, refetch: refetchMessages } = useGetMessagesQuery(currentUser.displayName);
     const [sendMessage] = useSendMessageMutation();
+    const [deleteDirectHistory] = useDeleteMessagesMutation();
+    const [deleteGroupHistory] = useDeleteGroupHistoryMutation();
 
     // Socket handlers. They only use functional state updates, so they never act
     // on stale state; MessageList filters to the open conversation.
@@ -358,22 +362,28 @@ const ChatPage = () => {
 
     const handleClearChat = () => setMessages([]);
 
-    const handleDeleteChat = () => {
-        if (selectedRecipient && userInfo) {
-            fetch("/api/messages/delete", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ recipient: selectedRecipient })
-            })
-                .then((response) => response.json())
-                .then(() => {
-                    setMessages([]);
-                    setRecipients((prevRecipients) =>
-                        prevRecipients.filter((rec) => rec !== selectedRecipient)
-                    );
-                    setSelectedRecipient("");
-                })
-                .catch((error) => console.error("Error deleting chat history:", error));
+    // Hides the open chat's history for this user only (direct or group). The
+    // other participants keep their history, and new messages still arrive.
+    const handleDeleteChat = async () => {
+        if (!selectedRecipient || !chatType) return;
+        setShowDropdown(false);
+
+        try {
+            if (chatType === "group") {
+                await deleteGroupHistory(selectedRecipient).unwrap();
+            } else {
+                await deleteDirectHistory({ recipient: selectedRecipient }).unwrap();
+                setRecipients((prevRecipients) =>
+                    prevRecipients.filter((rec) => rec !== selectedRecipient)
+                );
+            }
+            setMessages([]);
+            setSelectedRecipient("");
+            setChatType("");
+            setError(null);
+        } catch (err) {
+            console.error("Error deleting chat history:", err);
+            setError(getErrorMessage(err) ?? "Chat could not be deleted. Please try again.");
         }
     };
 

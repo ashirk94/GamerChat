@@ -121,9 +121,25 @@ const getGroupMessages = asyncHandler(
 	async (req: Request<{ groupId: string }>, res) => {
 		const group = await findGroupForMember(req, res, req.params.groupId);
 		const messages = await Message.find({
-			recipientGroup: group._id.toString()
-		}).populate("user", "displayName");
+			recipientGroup: group._id.toString(),
+			deletedBy: { $ne: req.user!.displayName } // Exclude history the user deleted
+		})
+			.sort({ createdAt: 1 })
+			.populate("user", "displayName");
 		res.status(200).json(messages);
+	}
+);
+
+// Hide the group's current history for the caller only (like deleting a direct
+// chat). The caller stays a member and still receives new messages.
+const deleteGroupHistory = asyncHandler(
+	async (req: Request<{ groupId: string }>, res) => {
+		const group = await findGroupForMember(req, res, req.params.groupId);
+		await Message.updateMany(
+			{ recipientGroup: group._id.toString() },
+			{ $addToSet: { deletedBy: req.user!.displayName } }
+		);
+		res.status(200).json({ message: "Group chat history deleted for user." });
 	}
 );
 
@@ -161,5 +177,6 @@ export {
 	getGroupById,
 	addUserToGroup,
 	getGroupMessages,
+	deleteGroupHistory,
 	sendMessageToGroup
 };

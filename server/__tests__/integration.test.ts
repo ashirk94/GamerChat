@@ -1,6 +1,6 @@
 /**
- * End-to-end tests against a real (in-memory) MongoDB: messages are sent through
- * the REST API, saved, and delivered live over Socket.IO.
+ * End-to-end tests against a real (in-memory) MongoDB: the REST API, persistence,
+ * and live delivery over Socket.IO, exercised the way the client uses them.
  */
 import type { AddressInfo } from "node:net";
 import mongoose from "mongoose";
@@ -182,5 +182,41 @@ describe("group messages", () => {
 
 		await api("bob", "POST", `/api/groups/${GROUP_ID}/message`, { message: "hi carol" });
 		await waitFor(() => got("carol", "hi carol").length > 0, "carol to receive it");
+	});
+});
+
+describe("deleting a chat", () => {
+	const groupTexts = async (user: string) =>
+		(await api(user, "GET", `/api/groups/${GROUP_ID}/messages`)).body.map(
+			(m: { text: string }) => m.text
+		);
+
+	test("deleting a group chat hides its history for that user only", async () => {
+		expect(await groupTexts("bob")).toContain("Raid starts at 9");
+
+		const res = await api("bob", "POST", `/api/groups/${GROUP_ID}/delete`);
+		expect(res.status).toBe(200);
+
+		expect(await groupTexts("bob")).toEqual([]);
+		expect(await groupTexts("alice")).toContain("Raid starts at 9"); // others unaffected
+
+		// Bob is still a member: new messages reach him and appear in his history
+		await api("alice", "POST", `/api/groups/${GROUP_ID}/message`, { message: "after delete" });
+		await waitFor(() => got("bob", "after delete").length > 0, "bob to receive the new message");
+		expect(await groupTexts("bob")).toEqual(["after delete"]);
+	});
+
+	test("deleting a direct chat hides it for that user only", async () => {
+		const texts = async (user: string) =>
+			(await api(user, "GET", `/api/messages/${user}`)).body
+				.filter((m: { recipient?: string }) => m.recipient)
+				.map((m: { text: string }) => m.text);
+
+		expect(await texts("carol")).toContain("Alice should never be able to read this");
+		const res = await api("carol", "POST", "/api/messages/delete", { recipient: "bob" });
+		expect(res.status).toBe(200);
+
+		expect(await texts("carol")).not.toContain("Alice should never be able to read this");
+		expect(await texts("bob")).toContain("Alice should never be able to read this");
 	});
 });

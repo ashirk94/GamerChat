@@ -15,6 +15,9 @@ if (process.env.NODE_ENV === "production") {
 	process.exit(1);
 }
 
+// Show error details in API responses while trying things out
+process.env.NODE_ENV ??= "development";
+
 console.log("[demo] Starting in-memory MongoDB (the first run downloads a MongoDB binary)...");
 const mongo = await MongoMemoryServer.create();
 

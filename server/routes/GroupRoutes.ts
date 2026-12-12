@@ -4,6 +4,7 @@ import {
 	createGroup,
 	sendMessageToGroup,
 	getGroupMessages,
+	deleteGroupHistory,
 	getGroups,
 	getGroupById,
 	addUserToGroup
@@ -15,5 +16,6 @@ router.route("/:id").get(protect, getGroupById);
 router.route("/:id/add-user").put(protect, addUserToGroup);
 router.route("/:groupId/message").post(protect, sendMessageToGroup);
 router.route("/:groupId/messages").get(protect, getGroupMessages);
+router.route("/:groupId/delete").post(protect, deleteGroupHistory);
 
 export default router;

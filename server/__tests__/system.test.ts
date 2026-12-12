@@ -1,78 +1,73 @@
+/**
+ * Smoke tests against the real application (createChatApp): routing, auth
+ * enforcement, and error responses. None of these paths touch the database.
+ */
 import request from "supertest";
-import { createServer } from "http";
-import express from "express";
-import cookieParser from "cookie-parser";
-import cors from "cors";
-import userRoutes from "../routes/UserRoutes.js";
-import messageRoutes from "../routes/MessageRoutes.js";
-import { notFound, errorHandler } from "../middleware/errorMiddleware.js";
-import connectDB from "../config/database.js";
-import testRoutes from "../routes/TestRoutes.js";
+import { createChatApp, type ChatApp } from "../app.js";
+import { setChatServer } from "../realtime.js";
 
-// Mock the database connection
-jest.mock("../config/database.js");
+let chat: ChatApp;
 
-const app = express();
-
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ limit: "10mb", extended: true }));
-app.use(
-	cors({
-		origin: "http://localhost:3000",
-		credentials: true
-	})
-);
-app.use(cookieParser());
-
-// Logging middleware for debugging
-app.use((req, res, next) => {
-	console.log(`Received request: ${req.method} ${req.url}`);
-	next();
+beforeAll(() => {
+	chat = createChatApp([]);
 });
 
-// Routes
-app.use("/api/users", userRoutes);
-app.use("/api/messages", messageRoutes);
-app.use("/tests", testRoutes);
+afterAll(() => {
+	chat.io.close();
+	setChatServer(null);
+});
 
-// Error handling
-app.use(notFound);
-app.use(errorHandler);
-
-const server = createServer(app);
-
-describe("Basic Route Tests", () => {
-	beforeAll(async () => {
-		jest.mocked(connectDB).mockImplementation(() => Promise.resolve());
-		await new Promise<void>((resolve) => server.listen(4001, resolve)); // Start server on port 4001 for testing
+describe("routing", () => {
+	test("unknown API routes return a JSON 404", async () => {
+		const res = await request(chat.app).get("/api/does-not-exist");
+		expect(res.status).toBe(404);
+		expect(res.body.message).toBe("Not Found - /api/does-not-exist");
 	});
 
-	afterAll((done: jest.DoneCallback) => {
-		server.close(done); // Stop the server after tests
+	test("the old test-only routes are gone", async () => {
+		expect((await request(chat.app).get("/tests/health")).status).toBe(404);
+	});
+});
+
+describe("authentication is enforced on every protected route", () => {
+	const protectedRoutes: [method: "get" | "post" | "put", path: string][] = [
+		["get", "/api/users"],
+		["get", "/api/users/profile"],
+		["put", "/api/users/profile"],
+		["get", "/api/users/user/alice"],
+		["get", "/api/messages/alice"],
+		["post", "/api/messages"],
+		["post", "/api/messages/clear"],
+		["post", "/api/messages/delete"],
+		["post", "/api/messages/seen"],
+		["get", "/api/groups"],
+		["post", "/api/groups"],
+		["get", "/api/groups/0000000000000000000009a1"],
+		["put", "/api/groups/0000000000000000000009a1/add-user"],
+		["get", "/api/groups/0000000000000000000009a1/messages"],
+		["post", "/api/groups/0000000000000000000009a1/message"],
+		["post", "/api/groups/0000000000000000000009a1/delete"]
+	];
+
+	test.each(protectedRoutes)("%s %s without a login returns 401", async (method, path) => {
+		const res = await request(chat.app)[method](path);
+		expect(res.status).toBe(401);
 	});
 
-	test("Health check route responds with status UP", async () => {
-		const response = await request(server).get("/tests/health");
-		expect(response.status).toBe(200);
-		expect(response.body).toEqual({ status: "UP" });
+	test("a forged token is rejected", async () => {
+		const res = await request(chat.app)
+			.get("/api/users/profile")
+			.set("Cookie", "jwt=not.a.real.token");
+		expect(res.status).toBe(401);
 	});
+});
 
-	test("Non-existent route returns 404", async () => {
-		const response = await request(server).get("/nonexistent");
-		expect(response.status).toBe(404);
-	});
-
-	test("SQL Injection prevention", async () => {
-		const response = await request(server)
-			.post("/api/users/login")
-			.send({ username: "' OR '1'='1", password: "password" });
-		expect(response.status).not.toBe(200);
-	});
-
-	test("XSS prevention", async () => {
-		const response = await request(server)
-			.post("/tests")
-			.send({ comment: '<script>alert("XSS")</script>' });
-		expect(response.status).not.toBe(200);
+describe("malformed input", () => {
+	test("malformed JSON is a 400, not a server error", async () => {
+		const res = await request(chat.app)
+			.post("/api/users/auth")
+			.set("Content-Type", "application/json")
+			.send("{not json");
+		expect(res.status).toBe(400);
 	});
 });

@@ -39,6 +39,12 @@ export const groupApiSlice = apiSlice.injectEndpoints({
 				method: "GET"
 			})
 		}),
+		deleteGroupHistory: builder.mutation<{ message: string }, string>({
+			query: (groupId) => ({
+				url: `${GROUPS_URL}/${groupId}/delete`,
+				method: "POST"
+			})
+		}),
 		sendMessageToGroup: builder.mutation<
 			ChatMessage,
 			{ groupId: string; data: { message: string } }
@@ -57,5 +63,6 @@ export const {
 	useGetGroupsQuery,
 	useAddUserToGroupMutation,
 	useGetGroupMessagesQuery,
+	useDeleteGroupHistoryMutation,
 	useSendMessageToGroupMutation
 } = groupApiSlice;

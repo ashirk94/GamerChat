@@ -30,12 +30,15 @@ jest.mock("../models/GroupModel.js", () => {
 
 jest.mock("../models/MessageModel.js", () => {
 	const MockMessage = jest.fn();
-	Object.assign(MockMessage, { find: jest.fn() });
+	Object.assign(MockMessage, { find: jest.fn(), updateMany: jest.fn() });
 	return { __esModule: true, default: MockMessage };
 });
 
 const GroupMock = Group as unknown as jest.Mock & { findOne: jest.Mock; find: jest.Mock };
-const MessageMock = Message as unknown as jest.Mock & { find: jest.Mock };
+const MessageMock = Message as unknown as jest.Mock & {
+	find: jest.Mock;
+	updateMany: jest.Mock;
+};
 
 const authCookie = (user: { _id: mongoose.Types.ObjectId }) =>
 	`jwt=${jwt.sign({ id: user._id.toString() }, "test-secret")}`;
@@ -75,7 +78,10 @@ beforeEach(() => {
 	GroupMock.mockImplementation((doc: object) => ({
 		save: () => Promise.resolve({ _id: GROUP_ID, ...doc })
 	}));
-	MessageMock.find.mockReturnValue({ populate: jest.fn().mockResolvedValue([]) });
+	MessageMock.find.mockReturnValue({
+		sort: () => ({ populate: jest.fn().mockResolvedValue([]) })
+	});
+	MessageMock.updateMany.mockResolvedValue({});
 	MessageMock.mockImplementation((doc: object) => ({
 		_id: oid(),
 		...doc,
@@ -89,7 +95,10 @@ describe("group routes require membership", () => {
 	test("members can read group messages", async () => {
 		const res = await request(app).get(groupUrl("/messages")).set("Cookie", authCookie(ALICE));
 		expect(res.status).toBe(200);
-		expect(MessageMock.find).toHaveBeenCalledWith({ recipientGroup: GROUP_ID.toString() });
+		expect(MessageMock.find).toHaveBeenCalledWith({
+			recipientGroup: GROUP_ID.toString(),
+			deletedBy: { $ne: "alice" }
+		});
 	});
 
 	test("non-members cannot read group messages (indistinguishable from a missing group)", async () => {
@@ -118,6 +127,21 @@ describe("group routes require membership", () => {
 			.set("Cookie", authCookie(MALLORY))
 			.send({ userId: MALLORY._id.toString() });
 		expect(res.status).toBe(404);
+	});
+
+	test("members can delete the group's history for themselves", async () => {
+		const res = await request(app).post(groupUrl("/delete")).set("Cookie", authCookie(ALICE));
+		expect(res.status).toBe(200);
+		expect(MessageMock.updateMany).toHaveBeenCalledWith(
+			{ recipientGroup: GROUP_ID.toString() },
+			{ $addToSet: { deletedBy: "alice" } }
+		);
+	});
+
+	test("non-members cannot delete a group's history", async () => {
+		const res = await request(app).post(groupUrl("/delete")).set("Cookie", authCookie(MALLORY));
+		expect(res.status).toBe(404);
+		expect(MessageMock.updateMany).not.toHaveBeenCalled();
 	});
 
 	test("invalid group ids are rejected", async () => {
