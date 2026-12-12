@@ -1,9 +1,10 @@
 import asyncHandler from "express-async-handler";
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import User, { findUserByDisplayName, type IUser } from "../models/UserModel.js";
+import User, { findUserByDisplayName } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
 import generateToken from "../utils/generateToken.js";
+import { publicUser, serializeProfilePicture } from "../utils/publicUser.js";
 import {
 	isDuplicateKeyError,
 	optionalString,
@@ -32,15 +33,6 @@ interface UpdateProfileBody {
 	visibility?: unknown;
 }
 
-// Serializes a stored profile picture into a base64 payload for the client
-function serializeProfilePicture(picture: IUser["profilePicture"]) {
-	return picture && picture.data
-		? {
-				data: picture.data.toString("base64"),
-				contentType: picture.contentType
-			}
-		: null;
-}
 
 // Responds 400 if the display name already belongs to another user
 async function assertDisplayNameAvailable(
@@ -253,11 +245,7 @@ const getUserByDisplayName = asyncHandler(
 		);
 
 		if (user) {
-			res.json({
-				_id: user._id,
-				displayName: user.displayName,
-				profilePicture: serializeProfilePicture(user.profilePicture)
-			});
+			res.json(publicUser(user));
 		} else {
 			res.status(404);
 			throw new Error("User not found");

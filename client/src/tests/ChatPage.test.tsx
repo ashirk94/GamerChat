@@ -3,14 +3,14 @@ import fetchMock from "jest-fetch-mock";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import ChatPage from "../pages/ChatPage";
-import { useSocket } from "../hooks/useSocket";
+import { useSocketEvent } from "../hooks/useSocket";
 import type { ChatMessage, Group, UserInfo } from "../types";
 
 window.HTMLElement.prototype.scrollIntoView = jest.fn();
 
 // --- Mocks -------------------------------------------------------------------
 // The socket hook is replaced so tests can deliver "live" messages directly.
-jest.mock("../hooks/useSocket", () => ({ useSocket: jest.fn() }));
+jest.mock("../hooks/useSocket", () => ({ useSocketEvent: jest.fn() }));
 
 // Stable references: the page's effects depend on these, so new objects on
 // every render would cause refetch loops in the test.
@@ -79,10 +79,20 @@ async function openRaidNight() {
 	await screen.findByText(/raid at 9/);
 }
 
+type MessageHandler = (msg: ChatMessage) => void;
+
+/** The handler ChatPage registered for `event` on its first or latest render. */
+function socketHandler(event: string, which: "first" | "latest"): MessageHandler {
+	const calls = jest.mocked(useSocketEvent).mock.calls.filter(([name]) => name === event);
+	return (which === "first" ? calls[0] : calls[calls.length - 1])[1] as MessageHandler;
+}
+
 /** The socket handlers ChatPage registered on its FIRST render. */
 function firstRenderSocketHandlers() {
-	const [, onMessage, onGroupMessage] = jest.mocked(useSocket).mock.calls[0];
-	return { onMessage, onGroupMessage };
+	return {
+		onMessage: socketHandler("chat-message", "first"),
+		onGroupMessage: socketHandler("group-message", "first")
+	};
 }
 
 // --- Tests -------------------------------------------------------------------
@@ -132,8 +142,8 @@ describe("live messages", () => {
 		await openRaidNight();
 		mockRefetch.mockClear();
 
-		// Handlers from the latest render, which knows the loaded group list
-		const [, , onGroupMessage] = jest.mocked(useSocket).mock.calls.at(-1)!;
+		// Handler from the latest render, which knows the loaded group list
+		const onGroupMessage = socketHandler("group-message", "latest");
 		act(() => {
 			// Known group: no refresh needed
 			onGroupMessage({ _id: "gm3", sender: "bob", recipientGroup: "g1", text: "known", timestamp: now });

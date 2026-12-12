@@ -1,5 +1,5 @@
 import { apiSlice } from "./apiSlice";
-import type { UserInfo, UserProfile } from "../types";
+import type { UserInfo, UserProfile, UserSummary } from "../types";
 
 const USERS_URL = "/users";
 
@@ -43,6 +43,9 @@ export const userApiSlice = apiSlice.injectEndpoints({
 				body: data
 			})
 		}),
+		getAllUsers: builder.query<UserSummary[], void>({
+			query: () => USERS_URL
+		}),
 		getUserProfile: builder.query<UserProfile, void>({
 			query: () => ({
 				url: `${USERS_URL}/profile`,
@@ -57,5 +60,6 @@ export const {
 	useLogoutMutation,
 	useRegisterMutation,
 	useUpdateUserMutation,
-	useGetUserProfileQuery
+	useGetUserProfileQuery,
+	useGetAllUsersQuery
 } = userApiSlice;

@@ -16,6 +16,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ChatPage from "./pages/ChatPage";
 import ProfilePage from "./pages/ProfilePage";
+import FriendsPage from "./pages/FriendsPage";
 import ErrorPage from "./pages/ErrorPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -31,6 +32,14 @@ const router = createBrowserRouter(
 				element={
 					<ProtectedRoute>
 						<ProfilePage />
+					</ProtectedRoute>
+				}
+			/>
+			<Route
+				path="/friends"
+				element={
+					<ProtectedRoute>
+						<FriendsPage />
 					</ProtectedRoute>
 				}
 			/>

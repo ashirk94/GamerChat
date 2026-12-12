@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import User from "../models/UserModel.js";
 import Group from "../models/GroupModel.js";
 import Message from "../models/MessageModel.js";
+import Friendship, { pairKeyFor } from "../models/FriendshipModel.js";
 
 const { ObjectId } = mongoose.Types;
 
@@ -35,7 +36,7 @@ function minutesAgo(minutes: number): Date {
 /** Populates an empty database with users, a group, and conversations to test against. */
 export async function seedDemoData(): Promise<void> {
 	// Build indexes first so uniqueness rules (e.g. display names) apply immediately
-	await Promise.all([User.init(), Group.init(), Message.init()]);
+	await Promise.all([User.init(), Group.init(), Message.init(), Friendship.init()]);
 
 	for (const user of DEMO_USERS) {
 		// Created one by one so the pre-save hook hashes each password
@@ -101,4 +102,23 @@ export async function seedDemoData(): Promise<void> {
 		createdBy: alice._id,
 		messages: groupMessages.map((m) => m._id)
 	}).save();
+
+	// Friends: alice-bob and bob-carol are friends; carol has asked alice
+	const friendship = (
+		requester: (typeof DEMO_USERS)[number],
+		recipient: (typeof DEMO_USERS)[number],
+		accepted: boolean
+	) => ({
+		requester: requester._id,
+		recipient: recipient._id,
+		pairKey: pairKeyFor(requester._id, recipient._id),
+		status: accepted ? "accepted" : "pending",
+		acceptedAt: accepted ? minutesAgo(60) : undefined
+	});
+
+	await Friendship.insertMany([
+		friendship(alice, bob, true),
+		friendship(bob, carol, true),
+		friendship(carol, alice, false)
+	]);
 }

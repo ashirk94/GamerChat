@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ChangeEvent, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAppSelector } from "../reduxStore";
 import { Alert } from "react-bootstrap";
 import { FaComments } from "react-icons/fa";
@@ -20,7 +21,7 @@ import MessageList from "../components/MessageList";
 import MessageComposer from "../components/MessageComposer";
 import NewChatModal from "../components/NewChatModal";
 import NewGroupModal from "../components/NewGroupModal";
-import { useSocket } from "../hooks/useSocket";
+import { useSocketEvent } from "../hooks/useSocket";
 import { getErrorMessage } from "../utils/errorMessage";
 import type {
     ChatMessage,
@@ -105,7 +106,23 @@ const ChatPage = () => {
         }
     };
 
-    useSocket(userInfo, handleChatMessage, handleGroupMessage);
+    useSocketEvent("chat-message", handleChatMessage);
+    useSocketEvent("group-message", handleGroupMessage);
+
+    // Open a direct chat requested by another page (e.g. "Message" on the
+    // friends page), then clear the request so a refresh doesn't reopen it.
+    const location = useLocation();
+    const navigate = useNavigate();
+    useEffect(() => {
+        const target = (location.state as { openDirect?: string } | null)?.openDirect;
+        if (!target) return;
+        setSelectedRecipient(target);
+        setChatType("direct");
+        setRecipients((prevRecipients) =>
+            prevRecipients.includes(target) ? prevRecipients : [...prevRecipients, target]
+        );
+        navigate(location.pathname, { replace: true, state: null });
+    }, [location.state, location.pathname, navigate]);
 
     // Fetch users for group chat selection
     useEffect(() => {
@@ -154,7 +171,10 @@ const ChatPage = () => {
                         newRecipients.add(msg.recipient);
                     }
                 });
-                setRecipients([...newRecipients] as string[]);
+                // Merge rather than replace, so a chat opened meanwhile (e.g. from
+                // the friends page) stays in the list
+                const fetched = [...newRecipients].filter((name): name is string => Boolean(name));
+                setRecipients((prevRecipients) => [...new Set([...fetched, ...prevRecipients])]);
             })
             .catch((error) => console.error("Error fetching messages:", error));
     }, [currentUser.displayName, refetchMessages, refetchGroups]);

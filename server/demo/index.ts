@@ -49,4 +49,5 @@ ${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email}`).join("
          - bob and carol have a private conversation alice must not be able to read
          - registering or renaming to "Alice" (any case) should be rejected
          - renaming keeps your message history
+         - alice has a pending friend request from carol (see the Friends page)
 `);

@@ -254,6 +254,9 @@ body {
 	}
 
 	.nav-link {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 		font-weight: 600;
 		color: $gc-muted;
 		border-radius: $border-radius-sm;
@@ -266,6 +269,17 @@ body {
 		&.active {
 			color: #fff;
 			background: $gc-surface-2;
+		}
+	}
+
+	// On phones the nav links are icons only; labels stay available to screen readers
+	@include media-breakpoint-down(sm) {
+		.nav-label {
+			@include visually-hidden;
+		}
+
+		.navbar-brand {
+			margin-right: 0.5rem;
 		}
 	}
 
@@ -955,6 +969,189 @@ body {
 	align-items: center;
 	gap: 1rem;
 	margin-bottom: 1.5rem;
+}
+
+// ---------------------------------------------------------------------------
+// Friends
+// ---------------------------------------------------------------------------
+.friends-page {
+	max-width: 880px;
+	padding: 2.5rem 1rem 4rem;
+}
+
+.page-heading {
+	margin-bottom: 1.5rem;
+
+	h1 {
+		font-size: 1.75rem;
+		margin-bottom: 0.25rem;
+	}
+
+	p {
+		color: $gc-muted;
+		margin: 0;
+	}
+}
+
+.panel {
+	background: $gc-surface;
+	border: 1px solid $gc-border;
+	border-radius: 1rem;
+	padding: 1.25rem 1.25rem 1.375rem;
+
+	& + .panel {
+		margin-top: 1rem;
+	}
+}
+
+.panel-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 0.75rem;
+
+	.panel-title {
+		margin-bottom: 0;
+	}
+}
+
+.panel-title {
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: $gc-muted;
+	margin-bottom: 0.75rem;
+}
+
+.panel-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 1.5rem 1rem;
+	color: $gc-muted;
+	text-align: center;
+	list-style: none;
+
+	.chat-empty-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 3rem;
+		height: 3rem;
+		margin-bottom: 0.75rem;
+		border-radius: 1rem;
+		background: rgba($gc-accent, 0.12);
+		color: #fb8a5c;
+		font-size: 1.25rem;
+	}
+
+	p {
+		margin: 0;
+	}
+}
+
+.add-friend-form {
+	display: flex;
+	gap: 0.5rem;
+
+	.btn {
+		flex-shrink: 0;
+	}
+
+	@include media-breakpoint-down(sm) {
+		flex-direction: column;
+	}
+}
+
+.add-friend-error {
+	margin-top: 0.5rem;
+	color: $danger;
+	font-size: 0.875rem;
+}
+
+.friend-filter {
+	max-width: 220px;
+}
+
+.person-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.person-row {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	padding: 0.75rem 0;
+
+	& + .person-row {
+		border-top: 1px solid $gc-border;
+	}
+}
+
+.person-info {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+
+	.person-name {
+		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.person-meta {
+		font-size: 0.8125rem;
+		color: $gc-muted;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+.person-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	flex-shrink: 0;
+}
+
+.friend-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+
+	@include media-breakpoint-down(md) {
+		grid-template-columns: minmax(0, 1fr); // let cards shrink below their content width
+	}
+
+	.panel-empty {
+		grid-column: 1 / -1;
+	}
+}
+
+.friend-card {
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	padding: 0.875rem;
+	background: $gc-surface-2;
+	border: 1px solid $gc-border;
+	border-radius: $border-radius-lg;
+	transition: border-color 0.15s ease;
+
+	&:hover {
+		border-color: #39415a;
+	}
 }
 
 // ---------------------------------------------------------------------------

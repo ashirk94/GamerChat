@@ -14,9 +14,19 @@ export interface MessagePayload {
 	createdAt?: string;
 }
 
+/**
+ * Tells a user their friends list changed. `user` is the display name of the
+ * other person, for notifications ("alice sent you a friend request").
+ */
+export interface FriendsEvent {
+	type: "request-received" | "request-accepted" | "changed";
+	user?: string;
+}
+
 export interface ServerToClientEvents {
 	"chat-message": (msg: MessagePayload) => void;
 	"group-message": (msg: MessagePayload) => void;
+	"friends-updated": (event: FriendsEvent) => void;
 }
 
 // Clients emit nothing: there is no client -> server event to spoof or abuse.

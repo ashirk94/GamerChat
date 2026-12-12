@@ -1,9 +1,11 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { Container, Dropdown, Nav, Navbar } from "react-bootstrap";
-import { FaSignOutAlt, FaUser, FaComments, FaGamepad } from "react-icons/fa";
+import { Badge, Container, Dropdown, Nav, Navbar } from "react-bootstrap";
+import { FaSignOutAlt, FaUser, FaComments, FaGamepad, FaUserFriends } from "react-icons/fa";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useLogoutMutation } from "../slices/usersApiSlice";
 import { logout, clearProfile } from "../slices/authSlice";
+import { apiSlice } from "../slices/apiSlice";
+import { useGetFriendsQuery } from "../slices/friendsApiSlice";
 import Avatar from "./Avatar";
 
 function Header() {
@@ -11,12 +13,16 @@ function Header() {
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
 	const [logoutApiCall] = useLogoutMutation();
+	const { data: friendsData } = useGetFriendsQuery(undefined, { skip: !userInfo });
+	const pendingRequests = friendsData?.incoming.length ?? 0;
 
 	const logoutHandler = async () => {
 		try {
 			dispatch(clearProfile());
 			await logoutApiCall().unwrap();
 			dispatch(logout());
+			// Drop cached API data so the next user on this tab never sees it
+			dispatch(apiSlice.util.resetApiState());
 			navigate("/");
 		} catch (error) {
 			console.error("Failed to log out:", error);
@@ -41,10 +47,22 @@ function Header() {
 					</Navbar.Brand>
 
 					{userInfo && (
-						<Nav className="me-auto ms-2">
+						<Nav className="me-auto ms-1 ms-sm-2 flex-row gap-1">
 							<Nav.Link as={NavLink} to="/chat">
-								<FaComments className="me-2" />
-								Chat
+								<FaComments aria-hidden="true" />
+								<span className="nav-label">Chat</span>
+							</Nav.Link>
+							<Nav.Link as={NavLink} to="/friends">
+								<FaUserFriends aria-hidden="true" />
+								<span className="nav-label">Friends</span>
+								{pendingRequests > 0 && (
+									<Badge
+										pill
+										bg="primary"
+										aria-label={`${pendingRequests} pending friend request${pendingRequests === 1 ? "" : "s"}`}>
+										{pendingRequests}
+									</Badge>
+								)}
 							</Nav.Link>
 						</Nav>
 					)}

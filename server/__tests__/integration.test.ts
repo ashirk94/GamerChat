@@ -15,7 +15,15 @@ process.env.JWT_SECRET = "integration-test-secret";
 
 interface Received {
 	event: string;
-	msg: { _id?: string; text?: string; sender?: string; recipient?: string; recipientGroup?: string };
+	msg: {
+		_id?: string;
+		text?: string;
+		sender?: string;
+		recipient?: string;
+		recipientGroup?: string;
+		type?: string;
+		user?: string;
+	};
 }
 
 let mongo: MongoMemoryServer;
@@ -60,6 +68,7 @@ function listen(user: string, name: string): Promise<void> {
 	logs[name] = [];
 	socket.on("chat-message", (msg) => logs[name].push({ event: "chat-message", msg }));
 	socket.on("group-message", (msg) => logs[name].push({ event: "group-message", msg }));
+	socket.on("friends-updated", (msg) => logs[name].push({ event: "friends-updated", msg }));
 	return new Promise((resolve, reject) => {
 		socket.once("connect", () => resolve());
 		socket.once("connect_error", reject);
@@ -67,6 +76,8 @@ function listen(user: string, name: string): Promise<void> {
 }
 
 const got = (name: string, text: string) => logs[name].filter((r) => r.msg.text === text);
+const friendEvents = (name: string) =>
+	logs[name].filter((r) => r.event === "friends-updated").map((r) => r.msg);
 
 async function waitFor(condition: () => boolean, what: string) {
 	const deadline = Date.now() + 5000;
@@ -218,5 +229,117 @@ describe("deleting a chat", () => {
 
 		expect(await texts("carol")).not.toContain("Alice should never be able to read this");
 		expect(await texts("bob")).toContain("Alice should never be able to read this");
+	});
+});
+
+describe("friends", () => {
+	const names = (users: { displayName: string }[]) => users.map((u) => u.displayName).sort();
+	const friendsOf = async (user: string) => (await api(user, "GET", "/api/friends")).body;
+
+	let daveId: string;
+
+	beforeAll(async () => {
+		// A fresh user with no friends yet
+		const res = await fetch(`${baseUrl}/api/users`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ displayName: "dave", email: "dave@demo.test", password: "pw123456" })
+		});
+		expect(res.status).toBe(201);
+		cookies.dave = res.headers.get("set-cookie")!.split(";")[0];
+		daveId = ((await res.json()) as { _id: string })._id;
+	});
+
+	test("the list shows friends and requests, with public fields only", async () => {
+		const res = await api("alice", "GET", "/api/friends");
+		expect(res.status).toBe(200);
+		expect(names(res.body.friends)).toEqual(["bob"]);
+		expect(res.body.incoming.map((r: { user: { displayName: string } }) => r.user.displayName)).toEqual([
+			"carol"
+		]);
+		expect(res.body.outgoing).toEqual([]);
+		expect(Object.keys(res.body.friends[0]).sort()).toEqual(
+			["_id", "displayName", "friendsSince", "profilePicture"].sort()
+		);
+		expect(JSON.stringify(res.body)).not.toMatch(/password|email|phone/);
+	});
+
+	test("accepting a request makes both users friends and notifies the sender live", async () => {
+		const requestId = (await friendsOf("alice")).incoming[0].requestId;
+		const res = await api("alice", "POST", `/api/friends/requests/${requestId}/accept`);
+		expect(res.status).toBe(200);
+
+		expect(names((await friendsOf("alice")).friends)).toEqual(["bob", "carol"]);
+		expect(names((await friendsOf("carol")).friends)).toEqual(["alice", "bob"]);
+		await waitFor(
+			() => friendEvents("carol").some((e) => e.type === "request-accepted" && e.user === "alice"),
+			"carol to be told alice accepted"
+		);
+	});
+
+	test("sending a request notifies the recipient live, and only they can accept it", async () => {
+		const res = await api("dave", "POST", "/api/friends/requests", { displayName: "ALICE" });
+		expect(res.status).toBe(201);
+		expect(res.body.status).toBe("pending");
+
+		await waitFor(
+			() => friendEvents("alice-tab2").some((e) => e.type === "request-received" && e.user === "dave"),
+			"alice to be told about dave's request"
+		);
+		expect((await friendsOf("dave")).outgoing).toHaveLength(1);
+
+		// Nobody else can accept it, and the sender can't accept their own request
+		expect((await api("bob", "POST", `/api/friends/requests/${res.body.requestId}/accept`)).status).toBe(404);
+		expect((await api("dave", "POST", `/api/friends/requests/${res.body.requestId}/accept`)).status).toBe(404);
+	});
+
+	test("invalid requests are rejected", async () => {
+		const send = (user: string, displayName: unknown) =>
+			api(user, "POST", "/api/friends/requests", { displayName });
+
+		expect((await send("dave", "dave")).status).toBe(400); // yourself
+		expect((await send("dave", "nobody")).status).toBe(404); // unknown user
+		expect((await send("dave", "alice")).status).toBe(400); // already sent
+		expect((await send("alice", "bob")).status).toBe(400); // already friends
+		expect((await send("dave", { $ne: null })).status).toBe(400); // operator injection
+		expect((await api("dave", "POST", "/api/friends/requests/not-an-id/accept")).status).toBe(400);
+	});
+
+	test("declining removes the request quietly", async () => {
+		const requestId = (await friendsOf("alice")).incoming.find(
+			(r: { user: { displayName: string } }) => r.user.displayName === "dave"
+		).requestId;
+		const res = await api("alice", "POST", `/api/friends/requests/${requestId}/decline`);
+		expect(res.status).toBe(200);
+		expect((await friendsOf("dave")).outgoing).toEqual([]);
+		expect((await friendsOf("alice")).incoming).toEqual([]);
+	});
+
+	test("asking someone who already asked you accepts their request", async () => {
+		await api("dave", "POST", "/api/friends/requests", { displayName: "bob" });
+		const res = await api("bob", "POST", "/api/friends/requests", { displayName: "dave" });
+		expect(res.status).toBe(200);
+		expect(res.body.status).toBe("accepted");
+		expect(names((await friendsOf("dave")).friends)).toEqual(["bob"]);
+	});
+
+	test("the sender can cancel a pending request, and nobody else can", async () => {
+		const sent = await api("dave", "POST", "/api/friends/requests", { displayName: "carol" });
+		expect((await api("carol", "DELETE", `/api/friends/requests/${sent.body.requestId}`)).status).toBe(404);
+		expect((await api("dave", "DELETE", `/api/friends/requests/${sent.body.requestId}`)).status).toBe(200);
+		expect((await friendsOf("carol")).incoming).toEqual([]);
+	});
+
+	test("either friend can remove the friendship", async () => {
+		expect((await api("bob", "DELETE", `/api/friends/${daveId}`)).status).toBe(200);
+		expect(names((await friendsOf("dave")).friends)).toEqual([]);
+		expect(names((await friendsOf("bob")).friends)).not.toContain("dave");
+		// Removing someone who isn't your friend is a 404
+		expect((await api("bob", "DELETE", `/api/friends/${daveId}`)).status).toBe(404);
+	});
+
+	test("friendships survive a rename", async () => {
+		expect((await api("carol", "PUT", "/api/users/profile", { displayName: "caroline" })).status).toBe(200);
+		expect(names((await friendsOf("alice")).friends)).toEqual(["bob", "caroline"]);
 	});
 });

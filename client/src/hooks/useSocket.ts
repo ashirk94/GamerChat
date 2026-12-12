@@ -1,50 +1,31 @@
-import { useEffect, useRef } from "react";
-import { io, type Socket } from "socket.io-client";
-import type {
-	ChatMessage,
-	ClientToServerEvents,
-	ServerToClientEvents,
-	UserInfo
-} from "../types";
-
-export type ChatSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import { useContext, useEffect, useRef } from "react";
+import type { Socket } from "socket.io-client";
+import { SocketContext } from "./socketContext";
+import type { ServerToClientEvents } from "../types";
 
 /**
- * Subscribes to real-time messages for the logged-in user.
- *
- * The socket only receives: messages are sent through the REST API, which saves
- * them and then broadcasts the saved copy (with its _id) to the right users.
- *
- * Handlers are read through refs, so the socket always calls the latest ones
- * and never sees stale component state, without reconnecting on every render.
+ * Calls `handler` for every `event` the server sends. The handler is read
+ * through a ref, so it always sees the latest component state without
+ * resubscribing on every render.
  */
-export const useSocket = (
-	userInfo: UserInfo | null,
-	onMessage: (msg: ChatMessage) => void,
-	onGroupMessage: (msg: ChatMessage) => void
-): void => {
-	const onMessageRef = useRef(onMessage);
-	const onGroupMessageRef = useRef(onGroupMessage);
-	onMessageRef.current = onMessage;
-	onGroupMessageRef.current = onGroupMessage;
-
-	const userId = userInfo?._id;
+export function useSocketEvent<E extends keyof ServerToClientEvents>(
+	event: E,
+	handler: ServerToClientEvents[E]
+): void {
+	const socket = useContext(SocketContext);
+	const handlerRef = useRef(handler);
+	handlerRef.current = handler;
 
 	useEffect(() => {
-		if (!userId) return;
-
-		// Same-origin connection (Vite proxies /socket.io in development); the
-		// server authenticates it with the httpOnly jwt cookie.
-		const socket: ChatSocket = io();
-
-		socket.on("connect_error", (error) => {
-			console.error("Socket connection failed:", error.message);
-		});
-		socket.on("chat-message", (msg) => onMessageRef.current(msg));
-		socket.on("group-message", (msg) => onGroupMessageRef.current(msg));
-
+		if (!socket) return;
+		// The public signature above is typed per event; socket.io's overloads
+		// can't narrow a generic event name, so subscribe through the untyped API.
+		const untyped = socket as unknown as Socket;
+		const listener = (...args: unknown[]) =>
+			(handlerRef.current as (...a: unknown[]) => void)(...args);
+		untyped.on(event as string, listener);
 		return () => {
-			socket.disconnect();
+			untyped.off(event as string, listener);
 		};
-	}, [userId]);
-};
+	}, [socket, event]);
+}

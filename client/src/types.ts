@@ -67,9 +67,34 @@ export interface Group {
 
 export type ChatType = "" | "direct" | "group";
 
+/** A friend, as listed on the friends page (public fields only). */
+export interface Friend extends UserSummary {
+	friendsSince?: string;
+}
+
+export interface FriendRequest {
+	requestId: string;
+	user: UserSummary;
+	sentAt?: string;
+}
+
+/** GET /api/friends */
+export interface FriendsResponse {
+	friends: Friend[];
+	incoming: FriendRequest[];
+	outgoing: FriendRequest[];
+}
+
+/** Pushed when the user's friends or requests change; `user` is the other person. */
+export interface FriendsEvent {
+	type: "request-received" | "request-accepted" | "changed";
+	user?: string;
+}
+
 export interface ServerToClientEvents {
 	"chat-message": (msg: ChatMessage) => void;
 	"group-message": (msg: ChatMessage) => void;
+	"friends-updated": (event: FriendsEvent) => void;
 }
 
 // The socket is receive-only; messages are sent through the REST API
