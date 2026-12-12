@@ -1,8 +1,8 @@
 export default {
-	setupFilesAfterEnv: ["<rootDir>/src/setupTests.js"],
+	setupFilesAfterEnv: ["<rootDir>/src/setupTests.ts"],
 	testEnvironment: "jest-environment-jsdom",
 	transform: {
-		"^.+\\.(js|jsx)$": "babel-jest"
+		"^.+\\.[jt]sx?$": "babel-jest"
 	},
 	moduleNameMapper: {
 		"\\.(css|less|scss|sass)$": "identity-obj-proxy"

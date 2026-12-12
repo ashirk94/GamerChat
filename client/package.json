@@ -4,14 +4,17 @@
 	"version": "0.0.0",
 	"type": "module",
 	"scripts": {
-		"dev": "start http://localhost:3000 && vite",
-		"build": "vite build",
-		"lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
+		"dev": "vite",
+		"build": "tsc --noEmit && vite build",
+		"lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
 		"preview": "vite preview",
-		"test": "jest"
+		"test": "jest",
+		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@fontsource-variable/inter": "^5.1.0",
 		"@reduxjs/toolkit": "^2.2.5",
+		"@vitejs/plugin-react": "^4.2.1",
 		"axios": "^1.7.2",
 		"bootstrap": "^5.3.3",
 		"js-cookie": "^3.0.5",
@@ -25,17 +28,21 @@
 		"sass": "^1.77.2",
 		"socket.io": "^4.7.5",
 		"socket.io-client": "^4.7.5",
-		"vite": "^5.2.0",
-		"@vitejs/plugin-react": "^4.2.1"
+		"vite": "^5.2.0"
 	},
 	"devDependencies": {
 		"@babel/preset-env": "^7.24.6",
 		"@babel/preset-react": "^7.24.6",
+		"@babel/preset-typescript": "^7.29.17",
 		"@testing-library/jest-dom": "^6.4.5",
 		"@testing-library/react": "^15.0.7",
 		"@testing-library/user-event": "^14.5.2",
+		"@types/jest": "^29.5.14",
+		"@types/js-cookie": "^3.0.6",
 		"@types/react": "^18.2.66",
 		"@types/react-dom": "^18.2.22",
+		"@typescript-eslint/eslint-plugin": "^7.18.0",
+		"@typescript-eslint/parser": "^7.18.0",
 		"babel-jest": "^29.7.0",
 		"eslint": "^8.57.0",
 		"eslint-plugin-react": "^7.34.1",
@@ -47,6 +54,7 @@
 		"jest-fetch-mock": "^3.0.3",
 		"msw": "^2.3.1",
 		"setimmediate": "^1.0.5",
+		"typescript": "~5.6",
 		"whatwg-fetch": "^3.6.20"
 	}
 }

@@ -1,0 +1,81 @@
+import type { Server as HttpServer } from "node:http";
+import { Server as SocketIoServer } from "socket.io";
+import Group from "./models/GroupModel.js";
+import { getUserFromToken } from "./middleware/authMiddleware.js";
+import { groupRoom, userRoom } from "./realtime.js";
+import type {
+	ClientToServerEvents,
+	ServerToClientEvents,
+	SocketData
+} from "./types/socket.js";
+
+export type ChatServer = SocketIoServer<
+	ClientToServerEvents,
+	ServerToClientEvents,
+	Record<string, never>,
+	SocketData
+>;
+
+/** Parses a Cookie header into a name -> value map. */
+export function parseCookies(header: string | undefined): Record<string, string> {
+	const cookies: Record<string, string> = {};
+	if (!header) return cookies;
+	for (const part of header.split(";")) {
+		const index = part.indexOf("=");
+		if (index === -1) continue;
+		const name = part.slice(0, index).trim();
+		const value = part.slice(index + 1).trim();
+		try {
+			cookies[name] = decodeURIComponent(value);
+		} catch {
+			cookies[name] = value;
+		}
+	}
+	return cookies;
+}
+
+export function attachSocketServer(
+	httpServer: HttpServer,
+	allowedOrigins: string[]
+): ChatServer {
+	const io: ChatServer = new SocketIoServer(httpServer, {
+		// The client connects same-origin (Vite proxies /socket.io in development),
+		// so CORS only matters if the client is served from a different origin.
+		cors: {
+			origin: allowedOrigins,
+			methods: ["GET", "POST"],
+			credentials: true
+		}
+	});
+
+	// Authenticate every connection with the same JWT cookie the REST API uses,
+	// and look up the user's groups before the connection is accepted.
+	io.use(async (socket, next) => {
+		try {
+			const token = parseCookies(socket.handshake.headers.cookie).jwt;
+			const user = token ? await getUserFromToken(token) : null;
+			if (!user) {
+				next(new Error("Not authorized"));
+				return;
+			}
+			const groups = await Group.find({ users: user._id }, "_id");
+			socket.data.userId = user._id.toString();
+			socket.data.displayName = user.displayName;
+			socket.data.groupIds = groups.map((group) => group._id.toString());
+			next();
+		} catch {
+			next(new Error("Not authorized"));
+		}
+	});
+
+	io.on("connection", (socket) => {
+		const { userId, groupIds } = socket.data;
+
+		// Private room for direct messages (one per user, shared by all their tabs),
+		// plus a room per group the user belongs to. Rooms for groups created or
+		// joined later are added by the REST controllers (see realtime.ts).
+		socket.join([userRoom(userId), ...groupIds.map(groupRoom)]);
+	});
+
+	return io;
+}
