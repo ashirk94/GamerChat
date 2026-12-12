@@ -1,7 +1,7 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { render, type RenderOptions } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { BrowserRouter as Router } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import { setupStore, type AppStore, type RootState } from './reduxStore';
 import type { UserInfo } from './types';
@@ -11,6 +11,8 @@ type PreloadedState = Partial<RootState>;
 interface ExtendedRenderOptions extends Omit<RenderOptions, 'queries'> {
   preloadedState?: PreloadedState;
   store?: AppStore;
+  /** Start at this URL (for pages that read route params), using an in-memory router. */
+  route?: string;
 }
 
 // Create a test store with optional preloaded state
@@ -23,16 +25,24 @@ export const renderWithProviders = (
   {
     preloadedState = {},
     store = createTestStore(preloadedState),
+    route,
     ...renderOptions
   }: ExtendedRenderOptions = {}
 ) => {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <Provider store={store}>
-        <Router>
-          <ToastContainer />
-          {children}
-        </Router>
+        {route ? (
+          <MemoryRouter initialEntries={[route]}>
+            <ToastContainer />
+            {children}
+          </MemoryRouter>
+        ) : (
+          <BrowserRouter>
+            <ToastContainer />
+            {children}
+          </BrowserRouter>
+        )}
       </Provider>
     );
   }

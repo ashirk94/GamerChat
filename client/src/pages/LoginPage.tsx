@@ -65,7 +65,12 @@ function LoginPage() {
 					/>
 				</Form.Group>
 				<Form.Group className="mb-4" controlId="password">
-					<Form.Label>Password</Form.Label>
+					<div className="d-flex justify-content-between align-items-baseline">
+						<Form.Label>Password</Form.Label>
+						<Link to="/forgot-password" className="small fw-semibold">
+							Forgot password?
+						</Link>
+					</div>
 					<Form.Control
 						type="password"
 						placeholder="Your password"

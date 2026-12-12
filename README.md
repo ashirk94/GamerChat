@@ -7,10 +7,12 @@ Created by Alan Shirk and Joseph Gafron.
 ## Features
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
-- **Direct messages:** start a chat with any user; messages arrive live without refreshing.
-- **Group chats:** create a group with other users and chat with everyone in it. Members added later start receiving messages immediately.
+- **Password reset:** "Forgot password?" emails a single-use link that expires after an hour. Resetting signs you out everywhere.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
-- **Profiles:** edit your display name, contact details, bio, and profile picture. Renaming keeps your message history.
+- **Direct messages:** chat with your friends; messages arrive live without refreshing. You can only message friends, though old conversations stay readable after unfriending.
+- **Group chats:** create a group with your friends and chat with everyone in it. The group page lists members; any member can add their friends, the owner can rename the group and remove members, and anyone can leave (ownership passes on, and the last member to leave deletes the group).
+- **Public profiles:** every user has a profile page at `/u/<name>` with friend actions. Your visibility setting decides who sees your full name, bio, and location: everyone (Public), friends (Friends Only), or nobody (Private). Email and phone are never shown.
+- **Your profile:** edit your display name, contact details, bio, visibility, and profile picture. Renaming keeps your message history and friendships.
 - **Delete a chat:** hide a direct or group conversation's history for yourself; the other participants keep theirs.
 
 ## Quick start (demo mode)
@@ -27,11 +29,15 @@ This starts the API server against a throwaway in-memory MongoDB, then opens the
 
 Log in with password `password123` as any of these demo users:
 
-| User  | Email             | Set up for testing                                   |
-| ----- | ----------------- | ---------------------------------------------------- |
-| alice | `alice@demo.test` | In the group "Raid Night" with bob; friends with bob; has a friend request from carol |
-| bob   | `bob@demo.test`   | Has a profile picture; chats with alice and carol; friends with alice and carol |
-| carol | `carol@demo.test` | Not in "Raid Night"; has a private chat with bob; sent alice a friend request |
+| User  | Email             | Set up for testing |
+| ----- | ----------------- | ------------------ |
+| Aisha Rahman | `aisha@demo.test` | Owns the group "Raid Night"; friends with Mateo and Kwame; has a friend request from Mei |
+| Mateo García | `mateo@demo.test` | In "Raid Night"; has a profile picture; friends with Aisha, Mei, and Priya |
+| Mei Chen     | `mei@demo.test`   | "Friends Only" profile; private chat with Mateo; sent Aisha a friend request |
+| Priya Patel  | `priya@demo.test` | "Private" profile; friends with Mateo; sent Kwame a friend request |
+| Kwame Mensah | `kwame@demo.test` | Friends with Aisha; not in "Raid Night" yet |
+
+Aisha can message Mateo and Kwame but not Priya, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
 
 Open two browser profiles (or a normal and a private window) and log in as different users to see messages arrive live. Demo data resets every time the server restarts, and demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
 
@@ -71,6 +77,10 @@ The server refuses to start if `DB_CONNECTION` or `JWT_SECRET` is missing, or if
 | `JWT_SECRET`    | Yes      | Secret used to sign login tokens. Use a long random value and keep it private. |
 | `PORT`          | No       | Port for the API server (default `4000`). |
 | `NODE_ENV`      | No       | `production` serves the built client and marks cookies `Secure`. `development` includes error details and stack traces in API error responses; any other value hides them. |
+| `APP_URL`       | In production | The site's public address, used for links in emails (default `http://localhost:3000`). It's never taken from the request, so links can't be pointed at another site. |
+| `SMTP_HOST`     | To send email | Mail server for password reset emails. Without it, emails are printed to the server console instead. |
+| `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | No | Mail server port (default `587`), `true` for TLS on connect, and login. |
+| `MAIL_FROM`     | No       | Sender address for emails (default `GamerChat <no-reply@gamerchat.local>`). |
 
 ## Production
 
@@ -105,7 +115,8 @@ Run these from the repository root.
 
 ```
 client/                   React + TypeScript app (Vite)
-  src/pages/              Home, Login, Register, Chat, Friends, Profile
+  src/pages/              Home, Login, Register, Forgot/Reset password, Chat, Friends,
+                          public profiles, group details, your Profile
   src/components/         Chat controls, message list, modals, header
   src/slices/             Redux Toolkit state and RTK Query API endpoints
   src/hooks/useSocket.ts  Receives live messages
@@ -135,8 +146,10 @@ The socket is receive-only. When a user connects, the server checks their login 
 - Every API route except register, login, and logout requires a valid login cookie, and so does the socket connection.
 - The server always identifies the user from the login cookie, never from anything in the request, so users can only read, send, or change their own messages.
 - Friend requests can only be accepted or declined by the person they were sent to, and only cancelled by the person who sent them.
-- Group routes only work for members. Non-members get the same "not found" response as for a group that doesn't exist.
-- Other users' profiles only expose display names and profile pictures, and password hashes are never returned by any query.
+- Direct messages are only accepted between friends, and you can only put your friends in a group.
+- Group routes only work for members. Non-members get the same "not found" response as for a group that doesn't exist. Only the owner can rename a group or remove members.
+- Other users only see your display name and picture, plus your full name, bio, and location if your visibility setting allows. Email, phone, and password hashes are never returned for other users.
+- Password reset links are random, single-use, expire after an hour, and only their hashes are stored. "Forgot password?" answers the same way whether or not an account exists, and a reset signs out every existing session.
 - Display names are unique regardless of case, so nobody can impersonate another user by picking the same name.
 - Request fields are checked to be plain strings or valid IDs before they reach the database, which blocks MongoDB operator injection.
 - Error responses never include internal details or stack traces unless `NODE_ENV=development`.
@@ -154,16 +167,21 @@ All routes are under `/api`. Routes marked 🔒 require login.
 | GET    | `/users`                    | 🔒 | List users (IDs and display names) |
 | GET    | `/users/profile`            | 🔒 | Your profile |
 | PUT    | `/users/profile`            | 🔒 | Update your profile (multipart form, for the picture) |
-| GET    | `/users/user/:displayName`  | 🔒 | Another user's public profile |
+| GET    | `/users/user/:displayName`  | 🔒 | Another user's profile, as their visibility setting allows, plus your relationship to them |
+| POST   | `/users/forgot-password`    |    | Email a password reset link (same response whether or not the account exists) |
+| POST   | `/users/reset-password`     |    | Set a new password with a reset token |
 | GET    | `/messages/:displayName`    | 🔒 | Your direct messages (`displayName` must be yours) |
-| POST   | `/messages`                 | 🔒 | Send a direct message |
+| POST   | `/messages`                 | 🔒 | Send a direct message (friends only) |
 | POST   | `/messages/seen`            | 🔒 | Mark messages sent to you in a conversation as seen |
 | POST   | `/messages/delete`          | 🔒 | Hide a direct conversation for yourself |
 | POST   | `/messages/clear`           | 🔒 | Permanently delete a direct conversation for both people |
 | GET    | `/groups`                   | 🔒 | Your groups |
-| POST   | `/groups`                   | 🔒 | Create a group (you are always a member) |
-| GET    | `/groups/:id`               | 🔒 | A group you belong to |
-| PUT    | `/groups/:id/add-user`      | 🔒 | Add a user to a group you belong to |
+| POST   | `/groups`                   | 🔒 | Create a group with your friends (you are always a member) |
+| GET    | `/groups/:id`               | 🔒 | A group you belong to: name, owner, and members |
+| PATCH  | `/groups/:id`               | 🔒 | Rename a group (owner only) |
+| PUT    | `/groups/:id/add-user`      | 🔒 | Add one of your friends to a group you belong to |
+| DELETE | `/groups/:id/members/:userId` | 🔒 | Remove a member (owner only) |
+| POST   | `/groups/:id/leave`         | 🔒 | Leave a group |
 | GET    | `/groups/:groupId/messages` | 🔒 | A group's messages |
 | POST   | `/groups/:groupId/message`  | 🔒 | Send a group message |
 | POST   | `/groups/:groupId/delete`   | 🔒 | Hide a group's history for yourself |
@@ -181,24 +199,24 @@ npm test
 ```
 
 **Server** (`server/__tests__`):
-- Integration tests run the real app against an in-memory MongoDB seeded with the demo data. They log in over HTTP, connect real Socket.IO clients, and check that messages are saved before they're delivered live, that group messages reach only members (including new groups and members added later), that deleting a chat hides it only for the user who deleted it, and the full friend request flow (including who may accept, decline, or cancel, live notifications, and friendships surviving a rename).
+- Integration tests run the real app against an in-memory MongoDB seeded with the demo data. They log in over HTTP, connect real Socket.IO clients, and check that messages are saved before they're delivered live, that group messages reach only members (including new groups and members added later), that deleting a chat hides it only for the user who deleted it, the full friend request flow (including who may accept, decline, or cancel, live notifications, and friendships surviving a rename), friends-only messaging, profile visibility, group management (owner-only actions, ownership passing on, and removed members losing access immediately), and password reset (single-use and expiring links, no account enumeration, and old sessions signed out).
 - Authorization tests check that users can only read and change their own conversations, that private fields and password hashes are never returned, that group routes require membership, that display names are unique, and that MongoDB operator injection is rejected.
 - Socket tests check that connections require a valid login cookie, that each socket joins only its own rooms, and that anything clients emit is ignored.
 - System tests check that every protected route requires a login, that error responses don't leak internals, and that the server refuses to start without its settings or a reachable database.
 
 **Client** (`client/src/tests`):
 - ChatPage: live messages appear, duplicates are shown once, failed sends show an error and keep the typed text, and deleting direct and group chats calls the right endpoint.
+- ChatPage also checks that conversations with people who aren't friends show why you can't reply.
 - FriendsPage: friends and requests are listed, each action calls the right endpoint, errors appear next to the field, removing a friend asks for confirmation, and Message opens the chat.
+- Public profile, group details, and password reset pages: the actions each relationship or role allows, hidden details, and form checks.
 - MessageList: HTML in message text and sender names is shown as text, never rendered (XSS).
 - LoginPage, RegisterPage, and ProfilePage: rendering, form submission, and error handling.
 
 ## Known limitations
 
-- **No leaving groups:** "Delete Chat" on a group hides its history but keeps you in the group.
 - **"Clear Messages" is local only:** the chat menu's "Clear Messages" only empties the view; the messages come back when you reopen the chat or reload. Use "Delete Chat" to remove a conversation for yourself.
-- **Profile visibility isn't enforced:** the "Visibility" setting is saved but doesn't change anything; other users only ever see your display name and picture.
 - **No pagination:** all of a user's messages load at once.
-- **Messaging isn't limited to friends:** anyone can start a direct message with anyone, and friends are a list of people you know rather than a privacy setting.
+- **No rate limiting:** login and password reset requests aren't rate-limited yet, so add limits before exposing the app publicly.
 - **No unread indicators:** new messages in chats you don't have open aren't highlighted.
 
 ## License

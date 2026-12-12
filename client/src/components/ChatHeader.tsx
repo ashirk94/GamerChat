@@ -1,19 +1,40 @@
+import { Link } from "react-router-dom";
 import { Dropdown } from "react-bootstrap";
-import { FaArrowLeft, FaEllipsisV, FaEraser, FaHashtag, FaTrashAlt } from "react-icons/fa";
+import {
+	FaArrowLeft,
+	FaEllipsisV,
+	FaEraser,
+	FaHashtag,
+	FaInfoCircle,
+	FaTrashAlt,
+	FaUser
+} from "react-icons/fa";
 import Avatar from "./Avatar";
 import type { ChatType, RecipientInfo } from "../types";
 
 interface ChatHeaderProps {
 	recipientInfo: RecipientInfo | null;
 	chatType: ChatType;
+	/** The other user's display name (direct chats) or the group id (group chats). */
+	conversationId: string;
 	onBack: () => void;
 	onClearChat: () => void;
 	onDeleteChat: () => void;
 }
 
-const ChatHeader = ({ recipientInfo, chatType, onBack, onClearChat, onDeleteChat }: ChatHeaderProps) => {
+const ChatHeader = ({
+	recipientInfo,
+	chatType,
+	conversationId,
+	onBack,
+	onClearChat,
+	onDeleteChat
+}: ChatHeaderProps) => {
 	const name = recipientInfo?.displayName ?? "";
 	const isGroup = chatType === "group";
+	const detailsPath = isGroup
+		? `/groups/${conversationId}`
+		: `/u/${encodeURIComponent(conversationId)}`;
 
 	return (
 		<div className="chat-header">
@@ -34,7 +55,11 @@ const ChatHeader = ({ recipientInfo, chatType, onBack, onClearChat, onDeleteChat
 			)}
 
 			<div className="min-w-0 flex-grow-1">
-				<h2 className="chat-title text-truncate">{name}</h2>
+				<h2 className="chat-title text-truncate">
+					<Link to={detailsPath} className="chat-title-link">
+						{name}
+					</Link>
+				</h2>
 				<div className="chat-subtitle">{isGroup ? "Group chat" : "Direct message"}</div>
 			</div>
 
@@ -43,6 +68,11 @@ const ChatHeader = ({ recipientInfo, chatType, onBack, onClearChat, onDeleteChat
 					<FaEllipsisV />
 				</Dropdown.Toggle>
 				<Dropdown.Menu>
+					<Dropdown.Item as={Link} to={detailsPath}>
+						{isGroup ? <FaInfoCircle className="me-2" /> : <FaUser className="me-2" />}
+						{isGroup ? "Group details" : "View profile"}
+					</Dropdown.Item>
+					<Dropdown.Divider />
 					<Dropdown.Item as="button" onClick={onClearChat}>
 						<FaEraser className="me-2" />
 						Clear messages

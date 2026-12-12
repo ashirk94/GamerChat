@@ -17,6 +17,6 @@ const baseQuery = fetchBaseQuery({
 
 export const apiSlice = createApi({
 	baseQuery,
-	tagTypes: ["Friends"],
+	tagTypes: ["Friends", "Groups"],
 	endpoints: () => ({})
 });

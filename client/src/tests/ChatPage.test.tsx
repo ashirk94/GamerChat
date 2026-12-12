@@ -27,6 +27,12 @@ jest.mock("../slices/messagesApiSlice", () => ({
 	useDeleteMessagesMutation: () => [mockDeleteDirect]
 }));
 
+// alice's only friend is bob (you can only message friends)
+const mockFriends = { friends: [{ _id: "b", displayName: "bob" }], incoming: [], outgoing: [] };
+jest.mock("../slices/friendsApiSlice", () => ({
+	useGetFriendsQuery: () => ({ data: mockFriends })
+}));
+
 jest.mock("../slices/groupsApiSlice", () => ({
 	useGetGroupsQuery: () => ({ data: mockGroups, refetch: mockRefetch }),
 	useCreateGroupMutation: () => [jest.fn()],
@@ -55,7 +61,10 @@ beforeEach(() => {
 		const url = req.url;
 		if (url.endsWith("/api/users")) return JSON.stringify([{ _id: "b", displayName: "bob" }]);
 		if (url.endsWith("/api/messages/alice")) return JSON.stringify(directHistory);
-		if (url.includes("/api/users/user/")) return JSON.stringify({ _id: "b", displayName: "bob" });
+		if (url.includes("/api/users/user/")) {
+			const name = decodeURIComponent(url.split("/api/users/user/")[1]);
+			return JSON.stringify({ _id: name, displayName: name });
+		}
 		if (url.endsWith("/api/groups/g1/messages")) return JSON.stringify(groupHistory);
 		return JSON.stringify({});
 	});
@@ -188,6 +197,33 @@ describe("sending", () => {
 		expect(await screen.findByText("Recipient not found")).toBeInTheDocument();
 		expect(screen.getByRole("textbox")).toHaveValue("lost message");
 		expect(screen.queryByText("lost message")).not.toBeInTheDocument(); // only in the input
+	});
+});
+
+describe("friends-only messaging", () => {
+	test("a conversation with someone who isn't a friend shows why you can't reply", async () => {
+		await renderChat();
+		// zed messaged alice back when they were friends
+		act(() => {
+			firstRenderSocketHandlers().onMessage({
+				_id: "z1",
+				sender: "zed",
+				recipient: "alice",
+				text: "old message",
+				timestamp: now
+			});
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "zed" }));
+
+		expect(await screen.findByText(/You can only message friends/)).toBeInTheDocument();
+		expect(screen.getByRole("link", { name: "View zed's profile" })).toHaveAttribute("href", "/u/zed");
+		expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
+	});
+
+	test("friends get the message box", async () => {
+		await renderChat();
+		await openDirectChatWithBob();
+		expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
 	});
 });
 

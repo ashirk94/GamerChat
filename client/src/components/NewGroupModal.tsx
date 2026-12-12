@@ -63,8 +63,11 @@ const NewGroupModal = ({ show, onHide, onSubmit, allUsers = [], userInfo }: NewG
 					<Form.Label as="div">
 						Members <span className="text-muted-soft fw-normal">({newGroupUsers.length} selected)</span>
 					</Form.Label>
+					<p className="form-help mt-0 mb-2">You can add your friends.</p>
 					<div className="user-pick-list">
-						{people.length === 0 && <div className="p-3 text-muted-soft">No other users yet.</div>}
+						{people.length === 0 && (
+							<div className="p-3 text-muted-soft">Add some friends first to create a group.</div>
+						)}
 						{people.map((user) => {
 							const selected = newGroupUsers.some((u) => u._id === user._id);
 							return (

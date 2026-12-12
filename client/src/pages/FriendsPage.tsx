@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Alert, Button, Container, Form, Modal, Spinner } from "react-bootstrap";
 import { FaCheck, FaCommentDots, FaTimes, FaUserMinus, FaUserPlus, FaUserFriends } from "react-icons/fa";
 import { toast } from "react-toastify";
@@ -175,7 +175,9 @@ const FriendsPage = () => {
 									size={40}
 								/>
 								<div className="person-info">
-									<span className="person-name">{request.user.displayName}</span>
+									<Link to={`/u/${encodeURIComponent(request.user.displayName)}`} className="person-name person-link">
+										{request.user.displayName}
+									</Link>
 									<span className="person-meta">Wants to be your friend</span>
 								</div>
 								<div className="person-actions">
@@ -206,7 +208,9 @@ const FriendsPage = () => {
 									size={40}
 								/>
 								<div className="person-info">
-									<span className="person-name">{request.user.displayName}</span>
+									<Link to={`/u/${encodeURIComponent(request.user.displayName)}`} className="person-name person-link">
+										{request.user.displayName}
+									</Link>
 									<span className="person-meta">Request sent</span>
 								</div>
 								<div className="person-actions">
@@ -255,7 +259,9 @@ const FriendsPage = () => {
 							<li key={friend._id} className="friend-card">
 								<Avatar name={friend.displayName} src={pictureUrl(friend.profilePicture)} size={48} />
 								<div className="person-info">
-									<span className="person-name">{friend.displayName}</span>
+									<Link to={`/u/${encodeURIComponent(friend.displayName)}`} className="person-name person-link">
+										{friend.displayName}
+									</Link>
 									<span className="person-meta">{friendsSinceLabel(friend.friendsSince)}</span>
 								</div>
 								<div className="person-actions">
@@ -290,8 +296,8 @@ const FriendsPage = () => {
 					</Modal.Title>
 				</Modal.Header>
 				<Modal.Body>
-					{pendingRemoval?.displayName} will be removed from your friends. You can still message
-					each other, and you can send a new request later.
+					{pendingRemoval?.displayName} will be removed from your friends, and you won&apos;t be
+					able to message each other until you&apos;re friends again.
 				</Modal.Body>
 				<Modal.Footer>
 					<Button variant="link" className="text-muted-soft" onClick={() => setPendingRemoval(null)}>

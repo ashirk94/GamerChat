@@ -1,5 +1,5 @@
 import { apiSlice } from "./apiSlice";
-import type { ChatMessage, Group } from "../types";
+import type { ChatMessage, Group, GroupDetails } from "../types";
 
 const GROUPS_URL = "/groups";
 
@@ -15,23 +15,49 @@ export const groupApiSlice = apiSlice.injectEndpoints({
 				url: GROUPS_URL,
 				method: "POST",
 				body: data
-			})
+			}),
+			invalidatesTags: ["Groups"]
 		}),
 		getGroups: builder.query<Group[], void>({
 			query: () => ({
 				url: GROUPS_URL,
 				method: "GET"
-			})
+			}),
+			providesTags: ["Groups"]
 		}),
-		addUserToGroup: builder.mutation<
-			Group,
-			{ id: string; data: { userId: string } }
-		>({
+		getGroupDetails: builder.query<GroupDetails, string>({
+			query: (groupId) => `${GROUPS_URL}/${groupId}`,
+			providesTags: ["Groups"]
+		}),
+		renameGroup: builder.mutation<GroupDetails, { groupId: string; name: string }>({
+			query: ({ groupId, name }) => ({
+				url: `${GROUPS_URL}/${groupId}`,
+				method: "PATCH",
+				body: { name }
+			}),
+			invalidatesTags: ["Groups"]
+		}),
+		addUserToGroup: builder.mutation<GroupDetails, { id: string; data: { userId: string } }>({
 			query: ({ id, data }) => ({
 				url: `${GROUPS_URL}/${id}/add-user`,
 				method: "PUT",
 				body: data
-			})
+			}),
+			invalidatesTags: ["Groups"]
+		}),
+		removeGroupMember: builder.mutation<GroupDetails, { groupId: string; userId: string }>({
+			query: ({ groupId, userId }) => ({
+				url: `${GROUPS_URL}/${groupId}/members/${userId}`,
+				method: "DELETE"
+			}),
+			invalidatesTags: ["Groups"]
+		}),
+		leaveGroup: builder.mutation<{ status: string; deleted: boolean }, string>({
+			query: (groupId) => ({
+				url: `${GROUPS_URL}/${groupId}/leave`,
+				method: "POST"
+			}),
+			invalidatesTags: ["Groups"]
 		}),
 		getGroupMessages: builder.query<ChatMessage[], string>({
 			query: (groupId) => ({
@@ -61,7 +87,11 @@ export const groupApiSlice = apiSlice.injectEndpoints({
 export const {
 	useCreateGroupMutation,
 	useGetGroupsQuery,
+	useGetGroupDetailsQuery,
+	useRenameGroupMutation,
 	useAddUserToGroupMutation,
+	useRemoveGroupMemberMutation,
+	useLeaveGroupMutation,
 	useGetGroupMessagesQuery,
 	useDeleteGroupHistoryMutation,
 	useSendMessageToGroupMutation

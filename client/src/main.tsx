@@ -17,6 +17,10 @@ import RegisterPage from "./pages/RegisterPage";
 import ChatPage from "./pages/ChatPage";
 import ProfilePage from "./pages/ProfilePage";
 import FriendsPage from "./pages/FriendsPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import UserProfilePage from "./pages/UserProfilePage";
+import GroupDetailsPage from "./pages/GroupDetailsPage";
 import ErrorPage from "./pages/ErrorPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -27,6 +31,24 @@ const router = createBrowserRouter(
 			<Route index={true} path="/" element={<HomePage />} />
 			<Route path="/login" element={<LoginPage />} />
 			<Route path="/register" element={<RegisterPage />} />
+			<Route path="/forgot-password" element={<ForgotPasswordPage />} />
+			<Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+			<Route
+				path="/u/:displayName"
+				element={
+					<ProtectedRoute>
+						<UserProfilePage />
+					</ProtectedRoute>
+				}
+			/>
+			<Route
+				path="/groups/:groupId"
+				element={
+					<ProtectedRoute>
+						<GroupDetailsPage />
+					</ProtectedRoute>
+				}
+			/>
 			<Route
 				path="/profile"
 				element={

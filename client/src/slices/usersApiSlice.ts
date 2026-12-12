@@ -1,5 +1,5 @@
 import { apiSlice } from "./apiSlice";
-import type { UserInfo, UserProfile, UserSummary } from "../types";
+import type { PublicProfile, UserInfo, UserProfile, UserSummary } from "../types";
 
 const USERS_URL = "/users";
 
@@ -43,6 +43,25 @@ export const userApiSlice = apiSlice.injectEndpoints({
 				body: data
 			})
 		}),
+		forgotPassword: builder.mutation<{ message: string }, string>({
+			query: (email) => ({
+				url: `${USERS_URL}/forgot-password`,
+				method: "POST",
+				body: { email }
+			})
+		}),
+		resetPassword: builder.mutation<{ message: string }, { token: string; password: string }>({
+			query: (data) => ({
+				url: `${USERS_URL}/reset-password`,
+				method: "POST",
+				body: data
+			})
+		}),
+		// Relationship changes (friend actions) invalidate "Friends", so profiles refresh too
+		getPublicProfile: builder.query<PublicProfile, string>({
+			query: (displayName) => `${USERS_URL}/user/${encodeURIComponent(displayName)}`,
+			providesTags: ["Friends"]
+		}),
 		getAllUsers: builder.query<UserSummary[], void>({
 			query: () => USERS_URL
 		}),
@@ -61,5 +80,8 @@ export const {
 	useRegisterMutation,
 	useUpdateUserMutation,
 	useGetUserProfileQuery,
-	useGetAllUsersQuery
+	useGetAllUsersQuery,
+	useForgotPasswordMutation,
+	useResetPasswordMutation,
+	useGetPublicProfileQuery
 } = userApiSlice;

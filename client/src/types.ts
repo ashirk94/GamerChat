@@ -91,10 +91,39 @@ export interface FriendsEvent {
 	user?: string;
 }
 
+export type Relationship = "self" | "friends" | "incoming" | "outgoing" | "none";
+
+/** GET /api/users/user/:displayName: another user's profile, as you may see it. */
+export interface PublicProfile extends UserSummary {
+	memberSince?: string;
+	visibility: string;
+	relationship: Relationship;
+	/** The pending request between you, if any (to accept or cancel it). */
+	requestId?: string;
+	/** Null when their visibility setting hides these from you. */
+	details: { fullName: string; bio: string; location: string } | null;
+}
+
+/** GET /api/groups/:id */
+export interface GroupDetails {
+	_id: string;
+	name: string;
+	ownerId: string | null;
+	members: UserSummary[];
+}
+
+/** Pushed when one of the user's groups changes, or they're added or removed. */
+export interface GroupsEvent {
+	type: "added" | "removed" | "left" | "updated";
+	groupId: string;
+	groupName?: string;
+}
+
 export interface ServerToClientEvents {
 	"chat-message": (msg: ChatMessage) => void;
 	"group-message": (msg: ChatMessage) => void;
 	"friends-updated": (event: FriendsEvent) => void;
+	"groups-updated": (event: GroupsEvent) => void;
 }
 
 // The socket is receive-only; messages are sent through the REST API

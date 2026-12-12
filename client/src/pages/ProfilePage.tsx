@@ -298,6 +298,10 @@ const ProfilePage = () => {
 											<option value="Private">Private</option>
 											<option value="Friends Only">Friends Only</option>
 										</Form.Select>
+										<Form.Text className="form-help">
+											Who can see your full name, bio, and location on your public profile.
+											Your email and phone are never shown.
+										</Form.Text>
 									</Form.Group>
 								</Col>
 								<Col xs={12}>

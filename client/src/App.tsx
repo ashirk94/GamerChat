@@ -1,6 +1,6 @@
 import { Outlet } from "react-router-dom";
 import Header from "./components/Header";
-import FriendsNotifier from "./components/FriendsNotifier";
+import LiveNotifier from "./components/LiveNotifier";
 import SocketProvider from "./components/SocketProvider";
 import { useAppSelector } from "./reduxStore";
 import { ToastContainer } from "react-toastify";
@@ -14,7 +14,7 @@ function App() {
 			<div className="app-shell">
 				<Header />
 				<ToastContainer position="bottom-right" theme="dark" autoClose={4000} />
-				{loggedIn && <FriendsNotifier />}
+				{loggedIn && <LiveNotifier />}
 				<main className="app-main">
 					<Outlet />
 				</main>

@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, type ChangeEvent, type FormEvent } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppSelector } from "../reduxStore";
 import { Alert } from "react-bootstrap";
-import { FaComments } from "react-icons/fa";
+import { FaComments, FaUserLock } from "react-icons/fa";
 import {
     useGetGroupsQuery,
     useCreateGroupMutation,
@@ -14,6 +14,7 @@ import {
     useGetMessagesQuery,
     useSendMessageMutation
 } from "../slices/messagesApiSlice";
+import { useGetFriendsQuery } from "../slices/friendsApiSlice";
 
 import ChatHeader from "../components/ChatHeader";
 import ChatSidebar from "../components/ChatSidebar";
@@ -53,7 +54,6 @@ const ChatPage = () => {
     const [sending, setSending] = useState(false);
     const [showNewRecipientModal, setShowNewRecipientModal] = useState(false);
     const [showNewGroupModal, setShowNewGroupModal] = useState(false);
-    const [allUsers, setAllUsers] = useState<UserSummary[]>([]);
     
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -108,38 +108,43 @@ const ChatPage = () => {
 
     useSocketEvent("chat-message", handleChatMessage);
     useSocketEvent("group-message", handleGroupMessage);
+    useSocketEvent("groups-updated", (event) => {
+        if (
+            (event.type === "removed" || event.type === "left") &&
+            chatType === "group" &&
+            selectedRecipient === event.groupId
+        ) {
+            closeChat();
+        }
+    });
+
+    // You can only message friends, so new chats and groups are started with them
+    const { data: friendsData } = useGetFriendsQuery();
+    const friends: UserSummary[] = friendsData?.friends ?? [];
+    const isFriend = (name: string) =>
+        friends.some((friend) => friend.displayName.toLowerCase() === name.toLowerCase());
 
     // Open a direct chat requested by another page (e.g. "Message" on the
     // friends page), then clear the request so a refresh doesn't reopen it.
     const location = useLocation();
     const navigate = useNavigate();
     useEffect(() => {
-        const target = (location.state as { openDirect?: string } | null)?.openDirect;
-        if (!target) return;
-        setSelectedRecipient(target);
-        setChatType("direct");
-        setRecipients((prevRecipients) =>
-            prevRecipients.includes(target) ? prevRecipients : [...prevRecipients, target]
-        );
+        const state = location.state as { openDirect?: string; openGroup?: string } | null;
+        if (state?.openDirect) {
+            const target = state.openDirect;
+            setSelectedRecipient(target);
+            setChatType("direct");
+            setRecipients((prevRecipients) =>
+                prevRecipients.includes(target) ? prevRecipients : [...prevRecipients, target]
+            );
+        } else if (state?.openGroup) {
+            setSelectedRecipient(state.openGroup);
+            setChatType("group");
+        } else {
+            return;
+        }
         navigate(location.pathname, { replace: true, state: null });
     }, [location.state, location.pathname, navigate]);
-
-    // Fetch users for group chat selection
-    useEffect(() => {
-        fetch("/api/users")
-            .then((response) => response.json())
-            .then((data: unknown) => {
-                if (Array.isArray(data)) {
-                    setAllUsers(data);
-                } else {
-                    setAllUsers([]);
-                }
-            })
-            .catch((error) => {
-                console.error("Error fetching users:", error);
-                setAllUsers([]);
-            });
-    }, []);
 
     useEffect(() => {
         if (groupData) {
@@ -425,6 +430,7 @@ const ChatPage = () => {
                         <ChatHeader
                             recipientInfo={recipientInfo}
                             chatType={chatType}
+                            conversationId={selectedRecipient}
                             onBack={closeChat}
                             onClearChat={handleClearChat}
                             onDeleteChat={handleDeleteChat}
@@ -437,7 +443,19 @@ const ChatPage = () => {
                             showSenders={chatType === "group"}
                         />
 
-                        <MessageComposer
+{chatType === "direct" && friendsData && !isFriend(selectedRecipient) ? (
+                            <div className="composer-locked" role="status">
+                                <FaUserLock aria-hidden="true" />
+                                <span>
+                                    You can only message friends.{" "}
+                                    <Link to={`/u/${encodeURIComponent(selectedRecipient)}`}>
+                                        View {recipientInfo?.displayName ?? selectedRecipient}&apos;s profile
+                                    </Link>{" "}
+                                    to send a friend request.
+                                </span>
+                            </div>
+                        ) : (
+                            <MessageComposer
                             value={message}
                             placeholder={
                                 recipientInfo ? `Message ${recipientInfo.displayName}` : "Write a message"
@@ -446,6 +464,7 @@ const ChatPage = () => {
                             onChange={handleChange}
                             onSubmit={handleSubmit}
                         />
+                        )}
                     </>
                 ) : (
                     <div className="chat-empty">
@@ -465,7 +484,7 @@ const ChatPage = () => {
                 show={showNewRecipientModal}
                 onHide={() => setShowNewRecipientModal(false)}
                 onSubmit={handleNewRecipientSubmit}
-                allUsers={allUsers}
+                allUsers={friends}
                 userInfo={userInfo}
             />
 
@@ -473,7 +492,7 @@ const ChatPage = () => {
                 show={showNewGroupModal}
                 onHide={() => setShowNewGroupModal(false)}
                 onSubmit={handleNewGroupSubmit}
-                allUsers={allUsers}
+                allUsers={friends}
                 userInfo={userInfo}
             />
         </div>
