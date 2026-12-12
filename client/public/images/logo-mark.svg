@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+	<title id="title">GamerChat</title>
+	<defs>
+		<linearGradient id="gc-bubble" x1="10" y1="10" x2="118" y2="116" gradientUnits="userSpaceOnUse">
+			<stop offset="0" stop-color="#fb923c" />
+			<stop offset="0.5" stop-color="#ea580c" />
+			<stop offset="1" stop-color="#dc2626" />
+		</linearGradient>
+		<linearGradient id="gc-shine" x1="64" y1="12" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+			<stop offset="0" stop-color="#ffffff" stop-opacity="0.28" />
+			<stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+
+	<!-- Speech bubble with a tail at the bottom left -->
+	<path
+		fill="url(#gc-bubble)"
+		d="M36 12H92A28 28 0 0 1 120 40V72A28 28 0 0 1 92 100H54L33 115.5C29.5 118 25 115.5 26 111.5L28.6 99.2A28 28 0 0 1 8 72V40A28 28 0 0 1 36 12Z" />
+	<!-- Soft highlight across the top -->
+	<path fill="url(#gc-shine)" d="M36 12H92A28 28 0 0 1 120 40V56H8V40A28 28 0 0 1 36 12Z" />
+
+	<!-- Game controller -->
+	<path
+		fill="#ffffff"
+		d="M46 36H82C94 36 102 44 104 56L107 72C108.5 81 99 86 93 80L85 72H43L35 80C29 86 19.5 81 21 72L24 56C26 44 34 36 46 36Z" />
+	<!-- D-pad -->
+	<rect x="40" y="48" width="8" height="20" rx="2" fill="#0e1016" />
+	<rect x="34" y="54" width="20" height="8" rx="2" fill="#0e1016" />
+	<!-- Face buttons -->
+	<circle cx="80" cy="52" r="5" fill="#ea580c" />
+	<circle cx="90" cy="62" r="5" fill="#dc2626" />
+</svg>

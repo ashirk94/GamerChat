@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Badge, Container, Dropdown, Nav, Navbar } from "react-bootstrap";
-import { FaSignOutAlt, FaUser, FaComments, FaGamepad, FaUserFriends } from "react-icons/fa";
+import { FaSignOutAlt, FaUser, FaComments, FaUserFriends } from "react-icons/fa";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useLogoutMutation } from "../slices/usersApiSlice";
 import { logout, clearProfile } from "../slices/authSlice";
@@ -38,9 +38,7 @@ function Header() {
 			<Navbar className="app-navbar" variant="dark">
 				<Container fluid className="px-3 px-lg-4">
 					<Navbar.Brand as={Link} to="/">
-						<span className="brand-mark" aria-hidden="true">
-							<FaGamepad />
-						</span>
+						<img src="/images/logo-mark.svg" alt="" className="brand-mark" />
 						<span>
 							Gamer<span className="brand-accent">Chat</span>
 						</span>

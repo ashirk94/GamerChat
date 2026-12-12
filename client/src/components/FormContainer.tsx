@@ -12,7 +12,7 @@ function FormContainer({ title, subtitle, footer, children }: FormContainerProps
 	return (
 		<div className="auth-page">
 			<div className="auth-card">
-				<img src="/images/gamerchat.png" alt="" className="auth-logo" />
+				<img src="/images/logo-mark.svg" alt="" className="auth-logo" />
 				<h1 className="auth-title">{title}</h1>
 				{subtitle && <p className="auth-subtitle">{subtitle}</p>}
 				{children}
