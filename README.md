@@ -218,7 +218,3 @@ npm test
 - **No pagination:** all of a user's messages load at once.
 - **No rate limiting:** login and password reset requests aren't rate-limited yet, so add limits before exposing the app publicly.
 - **No unread indicators:** new messages in chats you don't have open aren't highlighted.
-
-## License
-
-[MIT](LICENSE)
