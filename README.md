@@ -8,15 +8,20 @@ Created by Alan Shirk and Joseph Gafron.
 
 ![Friends page with a pending request](docs/friends.png)
 
+![Forum threads filtered by category, skill level, and game type](docs/forum.png)
+
+![Forum players grouped by skill level](docs/players.png)
+
 ## Features
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
 - **Password reset:** "Forgot password?" emails a single-use link that expires after an hour. Resetting signs you out everywhere.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
+- **Forum:** a place to find people to play with and talk about games. Post in Looking for Group, Game Talk, or General, tag posts with a game, a skill level, and the types of games involved, and filter or search by any of them. The Players tab groups everyone under their skill level and can be filtered by the kinds of games they play. Reply to threads and delete your own posts and replies.
 - **Direct messages:** chat with your friends; messages arrive live without refreshing. You can only message friends, though old conversations stay readable after unfriending.
 - **Group chats:** create a group with your friends and chat with everyone in it. The group page lists members; any member can add their friends, the owner can rename the group and remove members, and anyone can leave (ownership passes on, and the last member to leave deletes the group).
 - **Public profiles:** every user has a profile page at `/u/<name>` with friend actions. Your visibility setting decides who sees your full name, bio, and location: everyone (Public), friends (Friends Only), or nobody (Private). Email and phone are never shown.
-- **Your profile:** edit your display name, contact details, bio, visibility, and profile picture. Renaming keeps your message history and friendships.
+- **Your profile:** edit your display name, contact details, bio, visibility, profile picture, skill level, and the types of games you play (these show up in the forum; private profiles are left out of the Players tab). Renaming keeps your message history and friendships.
 - **Delete a chat:** hide a direct or group conversation's history for yourself; the other participants keep theirs.
 
 ## Quick start (demo mode)

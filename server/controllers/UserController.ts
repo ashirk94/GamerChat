@@ -6,6 +6,7 @@ import Message from "../models/MessageModel.js";
 import Friendship, { pairKeyFor } from "../models/FriendshipModel.js";
 import generateToken from "../utils/generateToken.js";
 import { publicUser, serializeProfilePicture } from "../utils/publicUser.js";
+import { isSkillLevel, parseGenresInput } from "../utils/gamerTags.js";
 import {
 	isDuplicateKeyError,
 	optionalString,
@@ -32,6 +33,8 @@ interface UpdateProfileBody {
 	phone?: unknown;
 	email?: unknown;
 	visibility?: unknown;
+	skillLevel?: unknown;
+	genres?: unknown;
 }
 
 
@@ -177,6 +180,26 @@ const updateUserProfile = asyncHandler(
 		user.phone = optionalString(req.body.phone) ?? user.phone;
 		user.visibility = optionalString(req.body.visibility) ?? user.visibility;
 
+		// An empty string clears the skill level
+		if (req.body.skillLevel !== undefined) {
+			if (req.body.skillLevel === "") {
+				user.skillLevel = undefined;
+			} else if (isSkillLevel(req.body.skillLevel)) {
+				user.skillLevel = req.body.skillLevel;
+			} else {
+				res.status(400);
+				throw new Error("Unknown skill level");
+			}
+		}
+		if (req.body.genres !== undefined) {
+			const genres = parseGenresInput(req.body.genres);
+			if (!genres) {
+				res.status(400);
+				throw new Error("genres must be a list of known genres");
+			}
+			user.genres = genres;
+		}
+
 		if (req.file) {
 			user.profilePicture = {
 				data: req.file.buffer,
@@ -208,6 +231,8 @@ const updateUserProfile = asyncHandler(
 			phone: updatedUser.phone,
 			email: updatedUser.email,
 			visibility: updatedUser.visibility,
+			skillLevel: updatedUser.skillLevel ?? "",
+			genres: updatedUser.genres,
 			profilePicture: serializeProfilePicture(updatedUser.profilePicture)
 		});
 	}
@@ -226,6 +251,8 @@ const getUserProfile = asyncHandler(async (req, res, next) => {
 				bio: user.bio,
 				location: user.location,
 				phone: user.phone,
+				skillLevel: user.skillLevel ?? "",
+				genres: user.genres,
 				profilePicture: serializeProfilePicture(user.profilePicture)
 			});
 		} else {
@@ -246,7 +273,7 @@ const getUserByDisplayName = asyncHandler(
 		const me = req.user!;
 		const user = await findUserByDisplayName(
 			req.params.displayName,
-			"displayName profilePicture fullName bio location visibility createdAt"
+			"displayName profilePicture fullName bio location visibility skillLevel genres createdAt"
 		);
 
 		if (!user) {
@@ -274,6 +301,11 @@ const getUserByDisplayName = asyncHandler(
 			...publicUser(user),
 			memberSince: user.createdAt,
 			visibility,
+			// Gaming tags are public, except for people who keep their profile private
+			gamerTags:
+				isSelf || visibility !== "Private"
+					? { skillLevel: user.skillLevel ?? null, genres: user.genres ?? [] }
+					: null,
 			relationship,
 			requestId:
 				friendship && friendship.status === "pending" ? friendship._id.toString() : undefined,

@@ -1,6 +1,6 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Badge, Container, Dropdown, Nav, Navbar } from "react-bootstrap";
-import { FaSignOutAlt, FaUser, FaComments, FaUserFriends } from "react-icons/fa";
+import { FaSignOutAlt, FaUser, FaComments, FaUserFriends, FaUsers } from "react-icons/fa";
 import { useAppDispatch, useAppSelector } from "../reduxStore";
 import { useLogoutMutation } from "../slices/usersApiSlice";
 import { logout, clearProfile } from "../slices/authSlice";
@@ -61,6 +61,10 @@ function Header() {
 										{pendingRequests}
 									</Badge>
 								)}
+							</Nav.Link>
+							<Nav.Link as={NavLink} to="/forum">
+								<FaUsers aria-hidden="true" />
+								<span className="nav-label">Forum</span>
 							</Nav.Link>
 						</Nav>
 					)}

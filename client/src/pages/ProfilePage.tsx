@@ -17,6 +17,8 @@ import {
 } from "../slices/authSlice";
 import Loader from "../components/Loader";
 import Avatar from "../components/Avatar";
+import GamerTags from "../components/GamerTags";
+import { GENRES, MAX_GENRES, SKILL_LEVELS } from "../utils/gamerTags";
 import type { UserProfile } from "../types";
 
 interface ProfileFormData {
@@ -27,6 +29,8 @@ interface ProfileFormData {
 	phone: string;
 	email: string;
 	visibility: string;
+	skillLevel: string;
+	genres: string[];
 }
 
 const ProfilePage = () => {
@@ -53,6 +57,8 @@ const ProfilePage = () => {
 	const [bio, setBio] = useState("");
 	const [location, setLocation] = useState("");
 	const [visibility, setVisibility] = useState("");
+	const [skillLevel, setSkillLevel] = useState("");
+	const [genres, setGenres] = useState<string[]>([]);
 	const [profilePicture, setProfilePicture] = useState<File | null>(null);
 	const [profilePicturePreview, setProfilePicturePreview] = useState<
 		string | null
@@ -94,6 +100,8 @@ const ProfilePage = () => {
 		setBio(source.bio || "");
 		setLocation(source.location || "");
 		setVisibility(source.visibility || "");
+		setSkillLevel(source.skillLevel || "");
+		setGenres(source.genres || []);
 		setProfilePicture(null);
 		setProfilePicturePreview(
 			source.profilePicture
@@ -112,6 +120,11 @@ const ProfilePage = () => {
 		if (profile) resetForm(profile);
 		setEditMode(false);
 	};
+
+	const toggleGenre = (genre: string) =>
+		setGenres((current) =>
+			current.includes(genre) ? current.filter((g) => g !== genre) : [...current, genre].slice(0, MAX_GENRES)
+		);
 
 	const handleProfilePictureChange = (e: ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
@@ -136,6 +149,8 @@ const ProfilePage = () => {
 			formData.append("phone", userData.phone);
 			formData.append("email", userData.email);
 			formData.append("visibility", userData.visibility);
+			formData.append("skillLevel", userData.skillLevel);
+			formData.append("genres", JSON.stringify(userData.genres));
 			if (profilePicture) {
 				formData.append("profilePicture", profilePicture);
 			}
@@ -161,7 +176,9 @@ const ProfilePage = () => {
 			bio,
 			phone,
 			email,
-			visibility
+			visibility,
+			skillLevel,
+			genres
 		};
 
 		await handleProfileUpdate(userData);
@@ -304,6 +321,39 @@ const ProfilePage = () => {
 										</Form.Text>
 									</Form.Group>
 								</Col>
+								<Col md={6}>
+									<Form.Group controlId="skillLevel">
+										<Form.Label>Skill level</Form.Label>
+										<Form.Select value={skillLevel} onChange={(e) => setSkillLevel(e.target.value)}>
+											<option value="">Not set</option>
+											{SKILL_LEVELS.map((level) => (
+												<option key={level} value={level}>
+													{level}
+												</option>
+											))}
+										</Form.Select>
+										<Form.Text className="form-help">
+											Used to group you with similar players in the forum.
+										</Form.Text>
+									</Form.Group>
+								</Col>
+								<Col xs={12}>
+									<fieldset>
+										<legend className="form-label fs-6">Types of games you play</legend>
+										<div className="chip-picker">
+											{GENRES.map((genre) => (
+												<button
+													key={genre}
+													type="button"
+													className={`chip${genres.includes(genre) ? " active" : ""}`}
+													aria-pressed={genres.includes(genre)}
+													onClick={() => toggleGenre(genre)}>
+													{genre}
+												</button>
+											))}
+										</div>
+									</fieldset>
+								</Col>
 								<Col xs={12}>
 									<Form.Group controlId="bio">
 										<Form.Label>Bio</Form.Label>
@@ -329,6 +379,16 @@ const ProfilePage = () => {
 						</Form>
 					) : (
 						<dl className="profile-details">
+							<div className="wide">
+								<dt>Gaming</dt>
+								<dd className={skillLevel || genres.length ? undefined : "empty"}>
+									{skillLevel || genres.length ? (
+										<GamerTags skillLevel={skillLevel} genres={genres} />
+									) : (
+										"Not set"
+									)}
+								</dd>
+							</div>
 							{details.map(({ label, value, wide }) => (
 								<div key={label} className={wide ? "wide" : undefined}>
 									<dt>{label}</dt>

@@ -12,6 +12,7 @@ import {
 } from "react-icons/fa";
 import { toast } from "react-toastify";
 import Avatar from "../components/Avatar";
+import GamerTags from "../components/GamerTags";
 import Loader from "../components/Loader";
 import { useGetPublicProfileQuery } from "../slices/usersApiSlice";
 import {
@@ -168,6 +169,13 @@ const UserProfilePage = () => {
 						</div>
 						<div className="profile-actions d-flex gap-2">{actions}</div>
 					</div>
+
+					{profile.gamerTags && (profile.gamerTags.skillLevel || profile.gamerTags.genres.length > 0) && (
+						<>
+							<h2 className="profile-section-title">Gaming</h2>
+							<GamerTags skillLevel={profile.gamerTags.skillLevel} genres={profile.gamerTags.genres} />
+						</>
+					)}
 
 					<h2 className="profile-section-title">About</h2>
 					{profile.details ? (
