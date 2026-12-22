@@ -1,12 +1,18 @@
 /**
- * Demo mode: runs the real server against a throwaway in-memory MongoDB seeded
- * with test accounts, so the app can be tried without a .env file or database.
+ * Demo mode: runs the real server against a local MongoDB (downloaded
+ * automatically, nothing to install) seeded with test accounts, so the app can
+ * be tried without a .env file or database.
  *
- *   npm run demo         (server + client)
- *   npm run server:demo  (server only)
+ *   npm run demo          (server + client)
+ *   npm run demo:watch    (same, restarting the server when its code changes)
+ *   npm run demo:reset    (delete the saved data to start from the seed again)
+ *   npm run server:demo   (server only)
  *
- * Nothing is persisted: every start begins from the same seed data.
+ * Data is kept in .demo-data/ (override with DEMO_DATA_DIR), so messages and
+ * friends survive restarts. The seed data is only added to an empty database.
  */
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
@@ -18,8 +24,11 @@ if (process.env.NODE_ENV === "production") {
 // Show error details in API responses while trying things out
 process.env.NODE_ENV ??= "development";
 
-console.log("[demo] Starting in-memory MongoDB (the first run downloads a MongoDB binary)...");
-const mongo = await MongoMemoryServer.create();
+const dataDir = path.resolve(process.env.DEMO_DATA_DIR || ".demo-data");
+mkdirSync(dataDir, { recursive: true });
+
+console.log("[demo] Starting MongoDB (the first run downloads a MongoDB binary)...");
+const mongo = await MongoMemoryServer.create({ instance: { dbPath: dataDir, storageEngine: "wiredTiger" } });
 
 // Set before the server loads dotenv; dotenv never overrides existing variables,
 // so demo mode can't touch a real database even if a .env file is present.
@@ -38,10 +47,12 @@ await import("../server.js");
 await mongoose.connection.asPromise();
 
 const { seedDemoData, DEMO_USERS, DEMO_PASSWORD, DEMO_GROUP } = await import("./seed.js");
-await seedDemoData();
+const { default: User } = await import("../models/UserModel.js");
+const alreadySeeded = (await User.countDocuments()) > 0;
+if (!alreadySeeded) await seedDemoData();
 
 console.log(`
-[demo] Seeded demo data. Open http://localhost:3000 and log in with password "${DEMO_PASSWORD}":
+[demo] ${alreadySeeded ? `Using the saved demo data in ${dataDir} (run "npm run demo:reset" to start over).` : "Seeded demo data."} Open http://localhost:3000 and log in with password "${DEMO_PASSWORD}":
 ${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email.padEnd(17)} @${u.username.padEnd(9)} friend code ${u.friendCode}`).join("\n")}
 
 [demo] Things to try:

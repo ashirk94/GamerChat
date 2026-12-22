@@ -32,7 +32,7 @@ npm install --prefix client
 npm run demo
 ```
 
-This starts the API server against a throwaway in-memory MongoDB and the client. Open http://localhost:3000 in your browser. The first run downloads a MongoDB binary, which can take a minute.
+This starts the API server against a local demo MongoDB (downloaded automatically, nothing to install) and the client. Open http://localhost:3000 in your browser. The first run downloads a MongoDB binary, which can take a minute.
 
 Log in with password `password123` as any of these demo users:
 
@@ -46,11 +46,11 @@ Log in with password `password123` as any of these demo users:
 | Connor Walsh | `connor@demo.test` | Friends with Karim; has a friend request from Hannah |
 | Hannah Becker | `hannah@demo.test` | Beginner; friends with Imani; started a forum thread about co-op horror |
 
-Every demo user has an illustrated profile picture.
+Every demo user has a profile picture (AI-generated portraits, so no real people are shown).
 
 Each demo user has a username and friend code, printed when the server starts, so you can try adding friends by code. Karim can message Camila, Imani, and Connor but not Arjun, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
 
-Open two browser profiles (or a normal and a private window) and log in as different users to see messages arrive live. Demo data resets every time the server restarts, and demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
+Open two browser profiles (or a normal and a private window) and log in as different users to see messages arrive live. Demo data is saved in `.demo-data/`, so it survives restarts; run `npm run demo:reset` to start over from the seed. Demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
 
 ## Running with your own database
 
@@ -108,7 +108,9 @@ Run these from the repository root.
 
 | Script                         | What it does |
 | ------------------------------ | ------------ |
-| `npm run demo`                 | Server with an in-memory demo database (seeded users, friends, messages), plus the client |
+| `npm run demo`                 | Server with a local demo database (seeded users, friends, messages, saved in `.demo-data/`), plus the client |
+| `npm run demo:watch`           | Same, but the server restarts when its code changes (the client already hot reloads) |
+| `npm run demo:reset`           | Deletes the saved demo data so the next start reseeds |
 | `npm run dev`                  | Server (restarts on changes) plus the client, using your `.env` and a real MongoDB |
 | `npm run server:demo`          | Only the demo API server |
 | `npm run server`               | Only the API server, restarting on changes |
