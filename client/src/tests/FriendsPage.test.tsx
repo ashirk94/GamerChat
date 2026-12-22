@@ -1,4 +1,3 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { toast } from "react-toastify";
 import { renderWithProviders } from "../test-utils";
@@ -6,14 +5,14 @@ import FriendsPage from "../pages/FriendsPage";
 import type { FriendsResponse, UserInfo } from "../types";
 
 // --- Mocks -------------------------------------------------------------------
-const mockSend = jest.fn();
-const mockAccept = jest.fn();
-const mockDecline = jest.fn();
-const mockCancel = jest.fn();
-const mockRemove = jest.fn();
+const mockSend = vi.fn();
+const mockAccept = vi.fn();
+const mockDecline = vi.fn();
+const mockCancel = vi.fn();
+const mockRemove = vi.fn();
 let mockFriendsData: FriendsResponse;
 
-jest.mock("../slices/friendsApiSlice", () => ({
+vi.mock("../slices/friendsApiSlice", () => ({
 	useGetFriendsQuery: () => ({ data: mockFriendsData, isLoading: false, error: undefined }),
 	useSendFriendRequestMutation: () => [mockSend, { isLoading: false }],
 	useAcceptFriendRequestMutation: () => [mockAccept],
@@ -22,9 +21,9 @@ jest.mock("../slices/friendsApiSlice", () => ({
 	useRemoveFriendMutation: () => [mockRemove]
 }));
 
-const mockSearch = jest.fn();
+const mockSearch = vi.fn();
 let mockSearchResults: { _id: string; displayName: string; username: string | null }[] = [];
-jest.mock("../slices/usersApiSlice", () => ({
+vi.mock("../slices/usersApiSlice", () => ({
 	useSearchUsersQuery: (q: string, options?: { skip?: boolean }) => {
 		mockSearch(q, options);
 		return { data: options?.skip ? undefined : mockSearchResults, isFetching: false };
@@ -32,12 +31,12 @@ jest.mock("../slices/usersApiSlice", () => ({
 	useGetUserProfileQuery: () => ({
 		data: { _id: "a", email: "alice@demo.test", displayName: "alice", username: "alice", friendCode: "AB3D-7KQ2" }
 	}),
-	useResetFriendCodeMutation: () => [jest.fn(), { isLoading: false }]
+	useResetFriendCodeMutation: () => [vi.fn(), { isLoading: false }]
 }));
 
-const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({
-	...jest.requireActual("react-router-dom"),
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate
 }));
 
@@ -47,7 +46,7 @@ const ok = (value: unknown = {}) => ({ unwrap: () => Promise.resolve(value) });
 const fail = (message: string) => ({ unwrap: () => Promise.reject({ data: { message } }) });
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	mockSearchResults = [];
 	mockFriendsData = {
 		friends: [{ _id: "b", displayName: "bob", friendsSince: "2026-11-15T12:00:00.000Z" }],
@@ -152,10 +151,10 @@ describe("FriendsPage", () => {
 		await renderFriends();
 
 		const input = screen.getByRole("combobox");
-		fireEvent.change(input, { target: { value: "  KW8M-3EVC " } });
+		fireEvent.change(input, { target: { value: "  NM8M-3EVC " } });
 		fireEvent.click(screen.getByRole("button", { name: /send request/i }));
 
-		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("KW8M-3EVC"));
+		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("NM8M-3EVC"));
 		expect(toast.success).toHaveBeenCalledWith("Friend request sent to erin");
 		expect(input).toHaveValue("");
 	});

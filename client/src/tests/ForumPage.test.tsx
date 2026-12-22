@@ -1,16 +1,15 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import ForumPage from "../pages/ForumPage";
 import type { ForumPlayer, ForumPostsResponse, UserInfo } from "../types";
 
 // --- Mocks -------------------------------------------------------------------
-const mockPostsQuery = jest.fn();
-const mockPlayersQuery = jest.fn();
+const mockPostsQuery = vi.fn();
+const mockPlayersQuery = vi.fn();
 let mockPosts: ForumPostsResponse;
 let mockPlayers: ForumPlayer[];
 
-jest.mock("../slices/forumApiSlice", () => ({
+vi.mock("../slices/forumApiSlice", () => ({
 	useGetForumPostsQuery: (filters: unknown, options?: { skip?: boolean }) => {
 		mockPostsQuery(filters, options);
 		return { data: options?.skip ? undefined : mockPosts, isLoading: false, error: undefined };
@@ -19,14 +18,14 @@ jest.mock("../slices/forumApiSlice", () => ({
 		mockPlayersQuery(filters, options);
 		return { data: options?.skip ? undefined : mockPlayers, isLoading: false, error: undefined };
 	},
-	useCreateForumPostMutation: () => [jest.fn(), { isLoading: false }]
+	useCreateForumPostMutation: () => [vi.fn(), { isLoading: false }]
 }));
 
 const alice: UserInfo = { _id: "a", email: "alice@demo.test", displayName: "alice" };
 const author = { _id: "b", displayName: "bob" };
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	mockPosts = {
 		posts: [
 			{

@@ -25,7 +25,7 @@ export interface IUser {
 	bio?: string;
 	location?: string;
 	visibility: string;
-	/** Unique lowercase handle, e.g. "aisha". */
+	/** Unique lowercase handle, e.g. "karim". */
 	username?: string;
 	/** Shareable code (e.g. AB3D-7KQ2) others can use to send a friend request. */
 	friendCode?: string;

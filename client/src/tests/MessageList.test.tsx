@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import MessageList from "../components/MessageList";
 import type { ChatMessage, UserInfo } from "../types";
 
-window.HTMLElement.prototype.scrollIntoView = jest.fn();
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 const alice: UserInfo = { _id: "a", email: "alice@demo.test", displayName: "alice" };
 const now = new Date().toISOString();
@@ -93,7 +93,7 @@ describe("MessageList", () => {
 				}
 			],
 			false,
-			{ onReact: jest.fn() }
+			{ onReact: vi.fn() }
 		);
 
 		const fire = screen.getByRole("button", { name: "\u{1F525} 2, you reacted" });
@@ -102,7 +102,7 @@ describe("MessageList", () => {
 	});
 
 	test("clicking a reaction, or picking one from the menu, calls onReact", () => {
-		const onReact = jest.fn();
+		const onReact = vi.fn();
 		const msg: ChatMessage = { _id: "m1", sender: "bob", recipient: "alice", text: "gg", timestamp: now, reactions: [{ emoji: "\u{1F44D}", user: "b" }] };
 		renderMessages([msg], false, { onReact });
 
@@ -117,7 +117,7 @@ describe("MessageList", () => {
 	});
 
 	test("shows the quoted message on a reply and lets you reply to one", () => {
-		const onReply = jest.fn();
+		const onReply = vi.fn();
 		const reply: ChatMessage = {
 			_id: "m2",
 			sender: "bob",

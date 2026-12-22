@@ -1,6 +1,7 @@
-import "setimmediate";
-import fetchMock from "jest-fetch-mock";
-window.HTMLElement.prototype.scrollIntoView = jest.fn();
+import fetchMock from "./fetchMock";
+import type { Mock } from "vitest";
+import * as usersApi from "../slices/usersApiSlice";
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
@@ -9,14 +10,14 @@ import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 // Mock Redux Toolkit Query hooks locally for this test
-jest.mock('../slices/usersApiSlice', () => ({
-  useRegisterMutation: jest.fn()
+vi.mock('../slices/usersApiSlice', () => ({
+  useRegisterMutation: vi.fn()
 }));
 
 // Mock useNavigate
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-	...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate,
 }));
 
@@ -30,13 +31,13 @@ const renderComponent = async () => {
 
 beforeEach(() => {
 	fetchMock.resetMocks();
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	
 	// Setup default mock implementation for useRegisterMutation
-	const { useRegisterMutation } = require('../slices/usersApiSlice');
+	const { useRegisterMutation } = (usersApi as unknown as Record<string, Mock>);
 	useRegisterMutation.mockReturnValue([
-		jest.fn(() => ({
-			unwrap: jest.fn(() => Promise.resolve({ 
+		vi.fn(() => ({
+			unwrap: vi.fn(() => Promise.resolve({ 
 				user: { id: 1, displayName: 'Test User', email: 'test@test.com' } 
 			}))
 		})),
@@ -81,9 +82,9 @@ describe("RegisterPage", () => {
 	});
 
 	test("shows error message when form is submitted with invalid data", async () => {
-		const { useRegisterMutation } = require("../slices/usersApiSlice");
-		const mockRegister = jest.fn().mockReturnValue({
-			unwrap: jest.fn().mockRejectedValue({
+		const { useRegisterMutation } = (usersApi as unknown as Record<string, Mock>);
+		const mockRegister = vi.fn().mockReturnValue({
+			unwrap: vi.fn().mockRejectedValue({
 				data: { message: "Display Name is required" }
 			})
 		});
@@ -110,9 +111,9 @@ describe("RegisterPage", () => {
 	});
 
     test("shows error when form is submitted empty", async () => {
-        const { useRegisterMutation } = require("../slices/usersApiSlice");
-        const mockRegister = jest.fn().mockReturnValue({
-            unwrap: jest.fn().mockRejectedValue({
+        const { useRegisterMutation } = (usersApi as unknown as Record<string, Mock>);
+        const mockRegister = vi.fn().mockReturnValue({
+            unwrap: vi.fn().mockRejectedValue({
                 data: { message: "Display Name is required" }
             })
         });
@@ -149,9 +150,9 @@ describe("RegisterPage", () => {
 	});
 
 	test("successfully submits valid registration data", async () => {
-		const { useRegisterMutation } = require("../slices/usersApiSlice");
-		const mockRegister = jest.fn().mockReturnValue({
-			unwrap: jest.fn().mockResolvedValue({
+		const { useRegisterMutation } = (usersApi as unknown as Record<string, Mock>);
+		const mockRegister = vi.fn().mockReturnValue({
+			unwrap: vi.fn().mockResolvedValue({
 				user: { displayName: "testuser", email: "test@example.com" }
 			})
 		});

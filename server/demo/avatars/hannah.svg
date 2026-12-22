@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="hannah">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e4b63"/><stop offset="1" stop-color="#5b8cae"/></linearGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<path d="M64 112 C58 50 96 34 128 34 C160 34 198 50 192 112 C196 150 198 192 210 222 L46 222 C58 192 60 150 64 112 Z" fill="#e0b867"/>
+<rect x="108" y="150" width="40" height="50" rx="12" fill="#e8c1aa"/>
+<path d="M26 256 C26 208 70 190 128 190 C186 190 230 208 230 256 Z" fill="#c24a56"/>
+<path d="M104 192 C112 212 144 212 152 192 C146 200 110 200 104 192 Z" fill="#e8c1aa"/>
+<circle cx="77" cy="122" r="10" fill="#f6d9c6"/><circle cx="179" cy="122" r="10" fill="#f6d9c6"/>
+<ellipse cx="128" cy="116" rx="51" ry="60" fill="#f6d9c6"/>
+
+<path d="M77 114 C70 56 102 40 130 40 C160 40 186 58 179 114 C176 92 168 76 150 68 C140 84 112 90 92 86 C84 92 80 102 77 114 Z" fill="#e0b867"/>
+<g fill="#241915"><ellipse cx="107" cy="120" rx="5.5" ry="6.5"/><ellipse cx="149" cy="120" rx="5.5" ry="6.5"/></g>
+<g fill="#fff"><circle cx="109" cy="118" r="1.8"/><circle cx="151" cy="118" r="1.8"/></g>
+<g fill="none" stroke="#e0b867" stroke-width="4" stroke-linecap="round"><path d="M93 106 Q107 98 120 105"/><path d="M136 105 Q149 98 163 106"/></g>
+
+<path d="M128 124 C124 136 122 142 128 143 C133 143 132 137 128 124" fill="none" stroke="#e8c1aa" stroke-width="3" stroke-linecap="round"/>
+<path d="M110 154 Q128 170 146 154" fill="none" stroke="#cf6b72" stroke-width="5" stroke-linecap="round"/>
+</svg>

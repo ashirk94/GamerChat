@@ -1,42 +1,41 @@
-import "setimmediate";
-import fetchMock from "jest-fetch-mock";
+import fetchMock from "./fetchMock";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils";
 import ChatPage from "../pages/ChatPage";
 import { useSocketEvent } from "../hooks/useSocket";
 import type { ChatMessage, Group, UserInfo } from "../types";
 
-window.HTMLElement.prototype.scrollIntoView = jest.fn();
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 // --- Mocks -------------------------------------------------------------------
 // The socket hook is replaced so tests can deliver "live" messages directly.
-jest.mock("../hooks/useSocket", () => ({ useSocketEvent: jest.fn() }));
+vi.mock("../hooks/useSocket", () => ({ useSocketEvent: vi.fn() }));
 
 // Stable references: the page's effects depend on these, so new objects on
 // every render would cause refetch loops in the test.
-const mockRefetch = jest.fn();
+const mockRefetch = vi.fn();
 const mockGroups: Group[] = [{ _id: "g1", name: "Raid Night", users: [] }];
-const mockSendMessage = jest.fn();
-const mockSendToGroup = jest.fn();
-const mockDeleteDirect = jest.fn();
-const mockDeleteGroup = jest.fn();
+const mockSendMessage = vi.fn();
+const mockSendToGroup = vi.fn();
+const mockDeleteDirect = vi.fn();
+const mockDeleteGroup = vi.fn();
 
-jest.mock("../slices/messagesApiSlice", () => ({
+vi.mock("../slices/messagesApiSlice", () => ({
 	useGetMessagesQuery: () => ({ data: undefined, refetch: mockRefetch }),
 	useSendMessageMutation: () => [mockSendMessage],
-	useToggleReactionMutation: () => [jest.fn()],
+	useToggleReactionMutation: () => [vi.fn()],
 	useDeleteMessagesMutation: () => [mockDeleteDirect]
 }));
 
 // alice's only friend is bob (you can only message friends)
 const mockFriends = { friends: [{ _id: "b", displayName: "bob" }], incoming: [], outgoing: [] };
-jest.mock("../slices/friendsApiSlice", () => ({
+vi.mock("../slices/friendsApiSlice", () => ({
 	useGetFriendsQuery: () => ({ data: mockFriends })
 }));
 
-jest.mock("../slices/groupsApiSlice", () => ({
+vi.mock("../slices/groupsApiSlice", () => ({
 	useGetGroupsQuery: () => ({ data: mockGroups, refetch: mockRefetch }),
-	useCreateGroupMutation: () => [jest.fn()],
+	useCreateGroupMutation: () => [vi.fn()],
 	useSendMessageToGroupMutation: () => [mockSendToGroup],
 	useDeleteGroupHistoryMutation: () => [mockDeleteGroup]
 }));
@@ -56,7 +55,7 @@ const resolved = <T,>(value: T) => ({ unwrap: () => Promise.resolve(value) });
 const rejected = (error: unknown) => ({ unwrap: () => Promise.reject(error) });
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	fetchMock.resetMocks();
 	fetchMock.mockResponse(async (req) => {
 		const url = req.url;
@@ -93,7 +92,7 @@ type MessageHandler = (msg: ChatMessage) => void;
 
 /** The handler ChatPage registered for `event` on its first or latest render. */
 function socketHandler(event: string, which: "first" | "latest"): MessageHandler {
-	const calls = jest.mocked(useSocketEvent).mock.calls.filter(([name]) => name === event);
+	const calls = vi.mocked(useSocketEvent).mock.calls.filter(([name]) => name === event);
 	return (which === "first" ? calls[0] : calls[calls.length - 1])[1] as MessageHandler;
 }
 

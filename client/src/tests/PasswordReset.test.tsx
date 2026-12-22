@@ -1,4 +1,3 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -6,23 +5,23 @@ import { renderWithProviders } from "../test-utils";
 import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/ResetPasswordPage";
 
-const mockForgot = jest.fn();
-const mockReset = jest.fn();
-jest.mock("../slices/usersApiSlice", () => ({
+const mockForgot = vi.fn();
+const mockReset = vi.fn();
+vi.mock("../slices/usersApiSlice", () => ({
 	useForgotPasswordMutation: () => [mockForgot, { isLoading: false }],
 	useResetPasswordMutation: () => [mockReset, { isLoading: false }]
 }));
 
-const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({
-	...jest.requireActual("react-router-dom"),
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate
 }));
 
 const ok = (value: unknown = {}) => ({ unwrap: () => Promise.resolve(value) });
 const fail = (message: string) => ({ unwrap: () => Promise.reject({ data: { message } }) });
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => vi.clearAllMocks());
 
 describe("ForgotPasswordPage", () => {
 	test("sends the email and then shows the same confirmation whether or not the account exists", async () => {
@@ -31,12 +30,12 @@ describe("ForgotPasswordPage", () => {
 			renderWithProviders(<ForgotPasswordPage />);
 		});
 
-		fireEvent.change(screen.getByLabelText("Email Address"), { target: { value: " kwame@demo.test " } });
+		fireEvent.change(screen.getByLabelText("Email Address"), { target: { value: " imani@demo.test " } });
 		fireEvent.click(screen.getByRole("button", { name: "Send reset link" }));
 
-		await waitFor(() => expect(mockForgot).toHaveBeenCalledWith("kwame@demo.test"));
+		await waitFor(() => expect(mockForgot).toHaveBeenCalledWith("imani@demo.test"));
 		expect(await screen.findByRole("status")).toHaveTextContent(
-			"If an account exists for kwame@demo.test, we've sent a link"
+			"If an account exists for imani@demo.test, we've sent a link"
 		);
 	});
 });

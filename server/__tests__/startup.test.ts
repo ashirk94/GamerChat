@@ -5,8 +5,6 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 
-jest.setTimeout(60_000);
-
 const repoRoot = path.resolve(__dirname, "..", "..");
 const tsxCli = path.join(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
 

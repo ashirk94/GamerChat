@@ -1,4 +1,3 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../test-utils";
@@ -7,25 +6,25 @@ import type { PublicProfile } from "../types";
 
 let mockProfile: PublicProfile | undefined;
 let mockError: unknown;
-jest.mock("../slices/usersApiSlice", () => ({
+vi.mock("../slices/usersApiSlice", () => ({
 	useGetPublicProfileQuery: () => ({ data: mockProfile, isLoading: false, error: mockError })
 }));
 
-const mockSend = jest.fn();
-const mockAccept = jest.fn();
-const mockCancel = jest.fn();
-const mockRemove = jest.fn();
-jest.mock("../slices/friendsApiSlice", () => ({
+const mockSend = vi.fn();
+const mockAccept = vi.fn();
+const mockCancel = vi.fn();
+const mockRemove = vi.fn();
+vi.mock("../slices/friendsApiSlice", () => ({
 	useSendFriendRequestMutation: () => [mockSend, { isLoading: false }],
 	useAcceptFriendRequestMutation: () => [mockAccept],
-	useDeclineFriendRequestMutation: () => [jest.fn()],
+	useDeclineFriendRequestMutation: () => [vi.fn()],
 	useCancelFriendRequestMutation: () => [mockCancel],
 	useRemoveFriendMutation: () => [mockRemove]
 }));
 
-const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({
-	...jest.requireActual("react-router-dom"),
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate
 }));
 
@@ -34,11 +33,11 @@ const ok = () => ({ unwrap: () => Promise.resolve({}) });
 function profile(overrides: Partial<PublicProfile>): PublicProfile {
 	return {
 		_id: "m",
-		displayName: "Mei",
+		displayName: "Jiwoo",
 		visibility: "Public",
 		relationship: "none",
 		memberSince: "2026-06-15T12:00:00.000Z",
-		details: { fullName: "Mei Chen", bio: "Rhythm games", location: "Singapore" },
+		details: { fullName: "Jiwoo Kim", bio: "Rhythm games", location: "Singapore" },
 		...overrides
 	};
 }
@@ -49,13 +48,13 @@ async function renderProfile() {
 			<Routes>
 				<Route path="/u/:displayName" element={<UserProfilePage />} />
 			</Routes>,
-			{ route: "/u/Mei" }
+			{ route: "/u/Jiwoo" }
 		);
 	});
 }
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	mockError = undefined;
 	[mockSend, mockAccept, mockCancel, mockRemove].forEach((m) => m.mockReturnValue(ok()));
 });
@@ -65,18 +64,18 @@ describe("UserProfilePage", () => {
 		mockProfile = profile({});
 		await renderProfile();
 
-		expect(screen.getByRole("heading", { name: "Mei" })).toBeInTheDocument();
-		expect(screen.getByText("Mei Chen")).toBeInTheDocument();
+		expect(screen.getByRole("heading", { name: "Jiwoo" })).toBeInTheDocument();
+		expect(screen.getByText("Jiwoo Kim")).toBeInTheDocument();
 		expect(screen.getByText("Member since June 2026")).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: /add friend/i }));
-		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("Mei"));
+		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("Jiwoo"));
 	});
 
 	test("explains hidden details for Friends Only and Private profiles", async () => {
 		mockProfile = profile({ visibility: "Friends Only", details: null });
 		await renderProfile();
-		expect(screen.getByText("Only Mei's friends can see their details.")).toBeInTheDocument();
+		expect(screen.getByText("Only Jiwoo's friends can see their details.")).toBeInTheDocument();
 	});
 
 	test("friends can message (opening the chat) or remove after confirming", async () => {
@@ -84,9 +83,9 @@ describe("UserProfilePage", () => {
 		await renderProfile();
 
 		fireEvent.click(screen.getByRole("button", { name: /message/i }));
-		expect(mockNavigate).toHaveBeenCalledWith("/chat", { state: { openDirect: "Mei" } });
+		expect(mockNavigate).toHaveBeenCalledWith("/chat", { state: { openDirect: "Jiwoo" } });
 
-		fireEvent.click(screen.getByRole("button", { name: "Remove Mei from friends" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove Jiwoo from friends" }));
 		fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 		await waitFor(() => expect(mockRemove).toHaveBeenCalledWith("m"));
 	});
@@ -94,7 +93,7 @@ describe("UserProfilePage", () => {
 	test("pending requests can be accepted or cancelled", async () => {
 		mockProfile = profile({ relationship: "incoming", requestId: "r1" });
 		await renderProfile();
-		expect(screen.getByText("Mei sent you a friend request")).toBeInTheDocument();
+		expect(screen.getByText("Jiwoo sent you a friend request")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: /accept request/i }));
 		await waitFor(() => expect(mockAccept).toHaveBeenCalledWith("r1"));
 	});

@@ -45,10 +45,10 @@ console.log(`
 ${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email.padEnd(17)} @${u.username.padEnd(9)} friend code ${u.friendCode}`).join("\n")}
 
 [demo] Things to try:
-         - Aisha and Mateo share the group "${DEMO_GROUP.name}" (Aisha owns it); Mei is not a member
-         - Aisha has a friend request from Mei; Kwame has one from Priya
-         - add a friend by display name, @username, or friend code, e.g. Mei could add Kwame with KW8M-3EVC
-         - you can only message friends: Aisha can message Mateo and Kwame, but not Priya
-         - Mei's profile is "Friends Only" and Priya's is "Private"
+         - Karim and Camila share the group "${DEMO_GROUP.name}" (Karim owns it); Jiwoo is not a member
+         - Karim has a friend request from Jiwoo; Imani has one from Arjun; Connor has one from Hannah
+         - add a friend by display name, @username, or friend code, e.g. Jiwoo could add Imani with NM8M-3EVC
+         - you can only message friends: Karim can message Camila, Imani and Connor, but not Arjun
+         - Jiwoo's profile is "Friends Only" and Arjun's is "Private"
          - "Forgot password?" prints the reset link here, since no email server is set up
 `);

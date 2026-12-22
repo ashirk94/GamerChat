@@ -1,3 +1,4 @@
+import type { Mock } from "vitest";
 import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -13,30 +14,30 @@ process.env.JWT_SECRET = "test-secret";
 const ALICE = { _id: "aaaaaaaaaaaaaaaaaaaaaaaa", displayName: "alice" };
 const BOB = { _id: "bbbbbbbbbbbbbbbbbbbbbbbb", displayName: "bob" };
 
-jest.mock("../models/UserModel.js", () => ({
+vi.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn() },
-	findUserByDisplayName: jest.fn()
+	default: { findById: vi.fn() },
+	findUserByDisplayName: vi.fn()
 }));
 
-jest.mock("../utils/friends.js", () => ({ areFriends: jest.fn() }));
+vi.mock("../utils/friends.js", () => ({ areFriends: vi.fn() }));
 
-jest.mock("../models/MessageModel.js", () => {
-	const MockMessage = jest.fn().mockImplementation((doc: object) => ({
-		save: jest.fn().mockResolvedValue({ _id: "msg1", ...doc })
+vi.mock("../models/MessageModel.js", () => {
+	const MockMessage = vi.fn().mockImplementation((doc: object) => ({
+		save: vi.fn().mockResolvedValue({ _id: "msg1", ...doc })
 	}));
 	Object.assign(MockMessage, {
-		find: jest.fn(),
-		deleteMany: jest.fn(),
-		updateMany: jest.fn()
+		find: vi.fn(),
+		deleteMany: vi.fn(),
+		updateMany: vi.fn()
 	});
 	return { __esModule: true, default: MockMessage };
 });
 
-const MessageMock = Message as unknown as jest.Mock & {
-	find: jest.Mock;
-	deleteMany: jest.Mock;
-	updateMany: jest.Mock;
+const MessageMock = Message as unknown as Mock & {
+	find: Mock;
+	deleteMany: Mock;
+	updateMany: Mock;
 };
 
 const authCookie = (user: { _id: string }) =>
@@ -50,16 +51,16 @@ app.use(notFound);
 app.use(errorHandler);
 
 beforeEach(() => {
-	jest.clearAllMocks();
-	jest.spyOn(console, "error").mockImplementation(() => {});
-	jest.mocked(User.findById).mockImplementation(((id: string) =>
+	vi.clearAllMocks();
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	vi.mocked(User.findById).mockImplementation(((id: string) =>
 		Promise.resolve([ALICE, BOB].find((u) => u._id === id) ?? null)) as never);
-	jest.mocked(areFriends).mockResolvedValue(true); // alice and bob are friends
-	jest.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
+	vi.mocked(areFriends).mockResolvedValue(true); // alice and bob are friends
+	vi.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
 		Promise.resolve(
 			[ALICE, BOB].find((u) => u.displayName === name.toLowerCase()) ?? null
 		)) as never);
-	MessageMock.find.mockReturnValue({ sort: jest.fn().mockResolvedValue([]) });
+	MessageMock.find.mockReturnValue({ sort: vi.fn().mockResolvedValue([]) });
 	MessageMock.deleteMany.mockResolvedValue({});
 	MessageMock.updateMany.mockResolvedValue({});
 });
@@ -106,7 +107,7 @@ describe("message routes use the authenticated user, not client input", () => {
 	});
 
 	test("messages to someone who isn't a friend are refused and not saved", async () => {
-		jest.mocked(areFriends).mockResolvedValue(false);
+		vi.mocked(areFriends).mockResolvedValue(false);
 		const res = await request(app)
 			.post("/api/messages")
 			.set("Cookie", authCookie(ALICE))

@@ -217,7 +217,7 @@ const ProfilePage = () => {
 				<div className="profile-banner" />
 				<div className="profile-body">
 					<div className="profile-identity">
-						<Avatar name={displayName || "?"} src={profilePicturePreview} size={104} />
+						<Avatar name={displayName || "?"} src={profilePicturePreview} size={120} />
 						{!profilePicturePreview && <span className="visually-hidden">No profile picture</span>}
 						<div className="min-w-0">
 							<h1 className="profile-name text-truncate">{displayName}</h1>
@@ -257,7 +257,7 @@ const ProfilePage = () => {
 								</Form.Group>
 							</div>
 
-							<Row className="g-3">
+							<Row className="g-4">
 								<Col md={6}>
 									<Form.Group controlId="displayName">
 										<Form.Label>Display Name</Form.Label>
