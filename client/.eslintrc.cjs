@@ -24,6 +24,11 @@ module.exports = {
   },
   overrides: [
     {
+      // The entry point renders the app and exports nothing, so fast refresh doesn't apply
+      files: ['src/main.tsx'],
+      rules: { 'react-refresh/only-export-components': 'off' },
+    },
+    {
       files: ['src/**/*.test.{ts,tsx}', 'src/setupTests.ts', 'src/test-utils.tsx'],
       env: { node: true },
       rules: {

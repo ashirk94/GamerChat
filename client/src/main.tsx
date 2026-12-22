@@ -1,4 +1,4 @@
-import React from "react";
+import React, { lazy } from "react";
 import ReactDOM from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./styles/main.scss";
@@ -14,17 +14,20 @@ import App from "./App";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import ChatPage from "./pages/ChatPage";
-import ProfilePage from "./pages/ProfilePage";
-import FriendsPage from "./pages/FriendsPage";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import UserProfilePage from "./pages/UserProfilePage";
-import ForumPage from "./pages/ForumPage";
-import ForumPostPage from "./pages/ForumPostPage";
-import GroupDetailsPage from "./pages/GroupDetailsPage";
 import ErrorPage from "./pages/ErrorPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+
+// The landing, login and register pages load up front. Everything else is split
+// into its own chunk and fetched the first time the page is visited.
+const ChatPage = lazy(() => import("./pages/ChatPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const FriendsPage = lazy(() => import("./pages/FriendsPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
+const ForumPage = lazy(() => import("./pages/ForumPage"));
+const ForumPostPage = lazy(() => import("./pages/ForumPostPage"));
+const GroupDetailsPage = lazy(() => import("./pages/GroupDetailsPage"));
 
 // Using React Router to route to our pages
 const router = createBrowserRouter(

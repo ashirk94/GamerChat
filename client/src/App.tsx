@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
 import Header from "./components/Header";
+import Loader from "./components/Loader";
 import LiveNotifier from "./components/LiveNotifier";
 import PresenceProvider from "./components/PresenceProvider";
 import SocketProvider from "./components/SocketProvider";
@@ -18,7 +20,14 @@ function App() {
 				<ToastContainer position="bottom-right" theme="dark" autoClose={4000} />
 				{loggedIn && <LiveNotifier />}
 				<main className="app-main">
-					<Outlet />
+					<Suspense
+						fallback={
+							<div className="page-loader">
+								<Loader />
+							</div>
+						}>
+						<Outlet />
+					</Suspense>
 				</main>
 			</div>
 			</PresenceProvider>
