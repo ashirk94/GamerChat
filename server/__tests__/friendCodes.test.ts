@@ -13,7 +13,6 @@ import {
 	usernameFromDisplayName
 } from "../utils/handles.js";
 
-jest.setTimeout(60_000);
 process.env.JWT_SECRET = "friend-code-test-secret";
 
 let mongo: MongoMemoryServer;
@@ -61,7 +60,7 @@ describe("helpers", () => {
 	});
 
 	test("usernames are derived from display names", () => {
-		expect(usernameFromDisplayName("Mei Chen!")).toBe("mei_chen");
+		expect(usernameFromDisplayName("Jiwoo Kim!")).toBe("jiwoo_kim");
 		expect(usernameFromDisplayName("A")).toBe("a_player");
 	});
 });
@@ -92,66 +91,66 @@ describe("accounts", () => {
 		const base = { email: "x@demo.test", password: "password123" };
 		expect((await call(null, "POST", "/users", { ...base, displayName: "Xavier", username: "no spaces" })).status).toBe(400);
 		expect((await call(null, "POST", "/users", { ...base, displayName: "Xavier", username: "ab" })).status).toBe(400);
-		expect((await call(null, "POST", "/users", { ...base, displayName: "Xavier", username: "AISHA" })).status).toBe(400);
+		expect((await call(null, "POST", "/users", { ...base, displayName: "Xavier", username: "KARIM" })).status).toBe(400);
 		const ok = await call(null, "POST", "/users", { ...base, displayName: "Xavier", username: "@Xav_99" });
 		expect(ok.status).toBe(201);
 		expect(ok.body.username).toBe("xav_99");
 	});
 
 	test("your profile includes your username and friend code, and you can change the username", async () => {
-		const profile = await call("mei", "GET", "/users/profile");
+		const profile = await call("jiwoo", "GET", "/users/profile");
 		expect(profile.body.username).toBe(MEI.username);
 		expect(profile.body.friendCode).toBe(MEI.friendCode);
 
 		const form = new FormData();
-		form.append("username", "mei_plays");
-		const res = await fetch(`${baseUrl}/api/users/profile`, { method: "PUT", headers: { Cookie: cookies.mei }, body: form });
+		form.append("username", "jiwoo_plays");
+		const res = await fetch(`${baseUrl}/api/users/profile`, { method: "PUT", headers: { Cookie: cookies.jiwoo }, body: form });
 		expect(res.status).toBe(200);
-		expect(((await res.json()) as any).username).toBe("mei_plays");
+		expect(((await res.json()) as any).username).toBe("jiwoo_plays");
 
 		const taken = new FormData();
-		taken.append("username", "aisha");
-		const clash = await fetch(`${baseUrl}/api/users/profile`, { method: "PUT", headers: { Cookie: cookies.mei }, body: taken });
+		taken.append("username", "karim");
+		const clash = await fetch(`${baseUrl}/api/users/profile`, { method: "PUT", headers: { Cookie: cookies.jiwoo }, body: taken });
 		expect(clash.status).toBe(400);
 	});
 
 	test("other people's profiles show a username but never a friend code, and can be opened by username", async () => {
-		const res = await call("aisha", "GET", "/users/user/kwame");
+		const res = await call("karim", "GET", "/users/user/imani");
 		expect(res.status).toBe(200);
-		expect(res.body.displayName).toBe("Kwame");
-		expect(res.body.username).toBe("kwame");
+		expect(res.body.displayName).toBe("Imani");
+		expect(res.body.username).toBe("imani");
 		expect(res.body.friendCode).toBeUndefined();
 	});
 
 	test("resetting your friend code invalidates the old one", async () => {
-		const before = (await call("priya", "GET", "/users/profile")).body.friendCode;
-		const reset = await call("priya", "POST", "/users/friend-code/reset");
+		const before = (await call("arjun", "GET", "/users/profile")).body.friendCode;
+		const reset = await call("arjun", "POST", "/users/friend-code/reset");
 		expect(reset.status).toBe(200);
 		expect(reset.body.friendCode).not.toBe(before);
-		expect((await call("aisha", "POST", "/friends/requests", { identifier: before })).status).toBe(404);
+		expect((await call("karim", "POST", "/friends/requests", { identifier: before })).status).toBe(404);
 	});
 });
 
 describe("search", () => {
 	test("matches the start of a username or display name, excluding yourself", async () => {
-		const byName = await call("aisha", "GET", "/users/search?q=ma");
-		expect(byName.body.map((u: any) => u.displayName)).toEqual(["Mateo"]);
-		expect(byName.body[0].username).toBe("mateo");
+		const byName = await call("karim", "GET", "/users/search?q=ca");
+		expect(byName.body.map((u: any) => u.displayName)).toEqual(["Camila"]);
+		expect(byName.body[0].username).toBe("camila");
 
-		const byAt = await call("aisha", "GET", "/users/search?q=%40kw");
-		expect(byAt.body.map((u: any) => u.displayName)).toEqual(["Kwame"]);
+		const byAt = await call("karim", "GET", "/users/search?q=%40im");
+		expect(byAt.body.map((u: any) => u.displayName)).toEqual(["Imani"]);
 
-		const self = await call("aisha", "GET", "/users/search?q=aisha");
+		const self = await call("karim", "GET", "/users/search?q=karim");
 		expect(self.body).toEqual([]);
-		expect((await call("aisha", "GET", "/users/search?q=")).body).toEqual([]);
+		expect((await call("karim", "GET", "/users/search?q=")).body).toEqual([]);
 	});
 
 	test("never exposes emails or friend codes, and treats regex as text", async () => {
-		const res = await call("aisha", "GET", "/users/search?q=m");
+		const res = await call("karim", "GET", "/users/search?q=m");
 		for (const user of res.body) {
 			expect(Object.keys(user).sort()).toEqual(["_id", "displayName", "profilePicture", "username"]);
 		}
-		expect((await call("aisha", "GET", "/users/search?q=.*")).body).toEqual([]);
+		expect((await call("karim", "GET", "/users/search?q=.*")).body).toEqual([]);
 	});
 
 	test("requires login", async () => {
@@ -161,30 +160,30 @@ describe("search", () => {
 
 describe("sending friend requests", () => {
 	test("by friend code", async () => {
-		const res = await call("mei", "POST", "/friends/requests", { identifier: KWAME.friendCode.toLowerCase() });
+		const res = await call("jiwoo", "POST", "/friends/requests", { identifier: KWAME.friendCode.toLowerCase() });
 		expect(res.status).toBe(201);
-		expect(res.body.user.displayName).toBe("Kwame");
+		expect(res.body.user.displayName).toBe("Imani");
 	});
 
 	test("by username, with or without @", async () => {
-		const res = await call("mateo", "POST", "/friends/requests", { identifier: "@AISHA" });
+		const res = await call("camila", "POST", "/friends/requests", { identifier: "@KARIM" });
 		expect(res.status).toBe(400); // already friends, so it found her
 		expect(res.body.message).toMatch(/already friends/);
 	});
 
 	test("by display name still works, including the old field name", async () => {
-		expect((await call("kwame", "POST", "/friends/requests", { displayName: "Mateo" })).status).toBe(201);
+		expect((await call("imani", "POST", "/friends/requests", { displayName: "Camila" })).status).toBe(201);
 	});
 
 	test("unknown identifiers and your own code are rejected", async () => {
-		expect((await call("aisha", "POST", "/friends/requests", { identifier: "ZZZZ-2222" })).status).toBe(404);
-		const own = await call("aisha", "POST", "/friends/requests", { identifier: AISHA.friendCode });
+		expect((await call("karim", "POST", "/friends/requests", { identifier: "ZZZZ-2222" })).status).toBe(404);
+		const own = await call("karim", "POST", "/friends/requests", { identifier: AISHA.friendCode });
 		expect(own.status).toBe(400);
-		expect((await call("aisha", "POST", "/friends/requests", { identifier: { $ne: null } })).status).toBe(400);
+		expect((await call("karim", "POST", "/friends/requests", { identifier: { $ne: null } })).status).toBe(400);
 	});
 
 	test("adding someone you are already friends with by their code is refused", async () => {
-		const res = await call("priya", "POST", "/friends/requests", { identifier: MATEO.friendCode });
-		expect(res.status).toBe(400); // Priya and Mateo are already friends
+		const res = await call("arjun", "POST", "/friends/requests", { identifier: MATEO.friendCode });
+		expect(res.status).toBe(400); // Arjun and Camila are already friends
 	});
 });

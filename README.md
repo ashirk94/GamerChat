@@ -12,7 +12,7 @@ Created by Alan Shirk and Joseph Gafron.
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
 - **Password reset:** "Forgot password?" emails a single-use link that expires after an hour. Resetting signs you out everywhere.
-- **Usernames and friend codes:** every account has a unique `@username` and a shareable friend code (like `KQ7M-4TXA`) that you can copy or reset. Add friends by typing: matching profiles pop up as you type, or paste a code, username, or display name and send.
+- **Usernames and friend codes:** every account has a unique `@username` and a shareable friend code (like `KR7M-4TXA`) that you can copy or reset. Add friends by typing: matching profiles pop up as you type, or paste a code, username, or display name and send.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
 - **Forum:** a place to find people to play with and talk about games. Post in Looking for Group, Game Talk, or General, tag posts with a game, a skill level, and the types of games involved, and filter or search by any of them. The Players tab groups everyone under their skill level and can be filtered by the kinds of games they play. Reply to threads and delete your own posts and replies.
 - **Live extras:** friends show a green dot when they're online, "typing…" appears while someone writes to you, and you can react to messages with emoji and reply to a specific message (the quote shows above your reply).
@@ -36,15 +36,19 @@ This starts the API server against a throwaway in-memory MongoDB and the client.
 
 Log in with password `password123` as any of these demo users:
 
-| User  | Email             | Set up for testing |
-| ----- | ----------------- | ------------------ |
-| Aisha Rahman | `aisha@demo.test` | Owns the group "Raid Night"; friends with Mateo and Kwame; has a friend request from Mei |
-| Mateo García | `mateo@demo.test` | In "Raid Night"; has a profile picture; friends with Aisha, Mei, and Priya |
-| Mei Chen     | `mei@demo.test`   | "Friends Only" profile; private chat with Mateo; sent Aisha a friend request |
-| Priya Patel  | `priya@demo.test` | "Private" profile; friends with Mateo; sent Kwame a friend request |
-| Kwame Mensah | `kwame@demo.test` | Friends with Aisha; not in "Raid Night" yet |
+| User | Email | Set up for testing |
+| ---- | ----- | ------------------ |
+| Karim Haddad | `karim@demo.test` | Owns the group "Raid Night"; friends with Camila, Imani, and Connor; has a friend request from Jiwoo |
+| Camila Reyes | `camila@demo.test` | In "Raid Night"; friends with Karim, Jiwoo, and Arjun |
+| Jiwoo Kim | `jiwoo@demo.test` | "Friends Only" profile; private chat with Camila; sent Karim a friend request |
+| Arjun Mehta | `arjun@demo.test` | "Private" profile; friends with Camila; sent Imani a friend request |
+| Imani Brooks | `imani@demo.test` | Friends with Karim and Hannah; not in "Raid Night" yet |
+| Connor Walsh | `connor@demo.test` | Friends with Karim; has a friend request from Hannah |
+| Hannah Becker | `hannah@demo.test` | Beginner; friends with Imani; started a forum thread about co-op horror |
 
-Each demo user has a username and friend code, printed when the server starts, so you can try adding friends by code. Aisha can message Mateo and Kwame but not Priya, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
+Every demo user has an illustrated profile picture.
+
+Each demo user has a username and friend code, printed when the server starts, so you can try adding friends by code. Karim can message Camila, Imani, and Connor but not Arjun, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
 
 Open two browser profiles (or a normal and a private window) and log in as different users to see messages arrive live. Demo data resets every time the server restarts, and demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
 

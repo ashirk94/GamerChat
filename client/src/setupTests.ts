@@ -1,18 +1,17 @@
-import "@testing-library/jest-dom";
-import "whatwg-fetch";
-import fetchMock from "jest-fetch-mock";
+import "@testing-library/jest-dom/vitest";
+import fetchMock from "./tests/fetchMock";
 import type { ReactNode } from "react";
 
 // Enable fetch mocks
 fetchMock.enableMocks();
 
 // Mock react-toastify
-jest.mock('react-toastify', () => ({
+vi.mock('react-toastify', () => ({
   toast: {
-    success: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-    warning: jest.fn()
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn()
   },
   ToastContainer: ({ children }: { children?: ReactNode }) => children || null
 }));
@@ -24,11 +23,11 @@ delete (window as Partial<Window>).location;
 // Mock history API
 Object.defineProperty(window, 'history', {
   value: {
-    pushState: jest.fn(),
-    replaceState: jest.fn(),
-    go: jest.fn(),
-    back: jest.fn(),
-    forward: jest.fn(),
+    pushState: vi.fn(),
+    replaceState: vi.fn(),
+    go: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
     length: 1,
     state: null
   },
@@ -38,15 +37,15 @@ Object.defineProperty(window, 'history', {
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: jest.fn().mockImplementation(query => ({
+  value: vi.fn().mockImplementation(query => ({
     matches: false,
     media: query,
     onchange: null,
-    addListener: jest.fn(), // deprecated
-    removeListener: jest.fn(), // deprecated
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    dispatchEvent: jest.fn(),
+    addListener: vi.fn(), // deprecated
+    removeListener: vi.fn(), // deprecated
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
   })),
 });
 
@@ -67,7 +66,7 @@ global.ResizeObserver = class ResizeObserver {
 };
 
 // Mock URL.createObjectURL
-global.URL.createObjectURL = jest.fn(() => 'mocked-url');
+global.URL.createObjectURL = vi.fn(() => 'mocked-url');
 
 // Mock console methods to reduce noise in test output
 const originalError = console.error;

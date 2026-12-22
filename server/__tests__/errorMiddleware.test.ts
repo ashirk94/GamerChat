@@ -28,12 +28,12 @@ function buildApp() {
 const originalEnv = process.env.NODE_ENV;
 
 beforeEach(() => {
-	jest.spyOn(console, "error").mockImplementation(() => {});
+	vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 afterEach(() => {
 	process.env.NODE_ENV = originalEnv;
-	jest.restoreAllMocks();
+	vi.restoreAllMocks();
 });
 
 describe("errorHandler", () => {

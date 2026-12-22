@@ -1,3 +1,4 @@
+import type { Mock } from "vitest";
 import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -10,21 +11,21 @@ import Message from "../models/MessageModel.js";
 
 process.env.JWT_SECRET = "test-secret";
 
-jest.mock("../models/UserModel.js", () => ({
+vi.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn(), findOne: jest.fn(), find: jest.fn() },
-	findUserByDisplayName: jest.fn()
+	default: { findById: vi.fn(), findOne: vi.fn(), find: vi.fn() },
+	findUserByDisplayName: vi.fn()
 }));
 
-jest.mock("../models/FriendshipModel.js", () => ({
+vi.mock("../models/FriendshipModel.js", () => ({
 	__esModule: true,
-	default: { findOne: jest.fn().mockResolvedValue(null) },
+	default: { findOne: vi.fn().mockResolvedValue(null) },
 	pairKeyFor: (a: unknown, b: unknown) => [String(a), String(b)].sort().join(":")
 }));
 
-jest.mock("../models/MessageModel.js", () => ({
+vi.mock("../models/MessageModel.js", () => ({
 	__esModule: true,
-	default: { updateMany: jest.fn() }
+	default: { updateMany: vi.fn() }
 }));
 
 interface FakeUser {
@@ -34,7 +35,7 @@ interface FakeUser {
 	password: string;
 	phone: string;
 	profilePicture?: { data: Buffer; contentType: string };
-	save: jest.Mock;
+	save: Mock;
 }
 
 function fakeUser(displayName: string, email: string): FakeUser {
@@ -44,7 +45,7 @@ function fakeUser(displayName: string, email: string): FakeUser {
 		email,
 		password: "$2a$10$hashhashhash",
 		phone: "555-0100",
-		save: jest.fn(() => Promise.resolve(user))
+		save: vi.fn(() => Promise.resolve(user))
 	};
 	return user;
 }
@@ -63,24 +64,24 @@ app.use(notFound);
 app.use(errorHandler);
 
 beforeEach(() => {
-	jest.clearAllMocks();
-	jest.spyOn(console, "error").mockImplementation(() => {});
+	vi.clearAllMocks();
+	vi.spyOn(console, "error").mockImplementation(() => {});
 
 	alice = fakeUser("alice", "alice@example.com");
 	bob = fakeUser("bob", "bob@example.com");
 	bob.profilePicture = { data: Buffer.from("png-bytes"), contentType: "image/png" };
 	const users = () => [alice, bob];
 
-	jest.mocked(User.findById).mockImplementation(((id: unknown) =>
+	vi.mocked(User.findById).mockImplementation(((id: unknown) =>
 		Promise.resolve(users().find((u) => u._id.equals(String(id))) ?? null)) as never);
-	jest.mocked(User.findOne).mockImplementation(((filter: { email?: string }) =>
+	vi.mocked(User.findOne).mockImplementation(((filter: { email?: string }) =>
 		Promise.resolve(users().find((u) => u.email === filter.email) ?? null)) as never);
-	jest.mocked(User.find).mockResolvedValue(users() as never);
-	jest.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
+	vi.mocked(User.find).mockResolvedValue(users() as never);
+	vi.mocked(findUserByDisplayName).mockImplementation(((name: string) =>
 		Promise.resolve(
 			users().find((u) => u.displayName.toLowerCase() === name.toLowerCase()) ?? null
 		)) as never);
-	jest.mocked(Message.updateMany).mockResolvedValue({} as never);
+	vi.mocked(Message.updateMany).mockResolvedValue({} as never);
 });
 
 describe("user lookups do not leak private data", () => {
@@ -144,7 +145,7 @@ describe("display names are unique identities", () => {
 		expect(res.status).toBe(200);
 		expect(res.body.displayName).toBe("alicia");
 
-		const calls = jest.mocked(Message.updateMany).mock.calls;
+		const calls = vi.mocked(Message.updateMany).mock.calls;
 		expect(calls).toEqual([
 			[{ sender: "alice" }, { $set: { sender: "alicia" } }],
 			[{ recipient: "alice" }, { $set: { recipient: "alicia" } }],

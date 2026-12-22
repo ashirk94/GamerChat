@@ -1,6 +1,7 @@
-import "setimmediate";
-import fetchMock from "jest-fetch-mock";
-window.HTMLElement.prototype.scrollIntoView = jest.fn();
+import fetchMock from "./fetchMock";
+import type { Mock } from "vitest";
+import * as usersApi from "../slices/usersApiSlice";
+window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { renderWithProviders, createTestStore } from "../test-utils";
@@ -9,9 +10,9 @@ import { setCredentials } from "../slices/authSlice";
 import type { UserInfo } from "../types";
 
 // Mock Redux Toolkit Query hooks locally for this test
-jest.mock('../slices/usersApiSlice', () => ({
-  useGetUserProfileQuery: jest.fn(),
-  useUpdateUserMutation: jest.fn()
+vi.mock('../slices/usersApiSlice', () => ({
+  useGetUserProfileQuery: vi.fn(),
+  useUpdateUserMutation: vi.fn()
 }));
 
 // Mock the API hooks
@@ -41,21 +42,21 @@ const renderComponent = async () => {
 
 beforeEach(() => {
 	fetchMock.resetMocks();
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	
 	// Setup default mock implementations
-	const { useGetUserProfileQuery, useUpdateUserMutation } = require('../slices/usersApiSlice');
+	const { useGetUserProfileQuery, useUpdateUserMutation } = (usersApi as unknown as Record<string, Mock>);
 	
 	useGetUserProfileQuery.mockReturnValue({
 		data: mockUserProfileData,
 		error: null,
 		isLoading: false,
-		refetch: jest.fn(() => Promise.resolve({ data: mockUserProfileData }))
+		refetch: vi.fn(() => Promise.resolve({ data: mockUserProfileData }))
 	});
 	
 	useUpdateUserMutation.mockReturnValue([
-		jest.fn().mockReturnValue({
-			unwrap: jest.fn(() => Promise.resolve(mockUserProfileData))
+		vi.fn().mockReturnValue({
+			unwrap: vi.fn(() => Promise.resolve(mockUserProfileData))
 		}),
 		{ isLoading: false }
 	]);
@@ -108,9 +109,9 @@ describe("ProfilePage", () => {
 	});
 
 	test("saves profile changes when save button is clicked", async () => {
-		const { useUpdateUserMutation } = require('../slices/usersApiSlice');
-		const mockUpdate = jest.fn().mockReturnValue({
-			unwrap: jest.fn(() => Promise.resolve(mockUserProfileData))
+		const { useUpdateUserMutation } = (usersApi as unknown as Record<string, Mock>);
+		const mockUpdate = vi.fn().mockReturnValue({
+			unwrap: vi.fn(() => Promise.resolve(mockUserProfileData))
 		});
 		useUpdateUserMutation.mockReturnValue([mockUpdate, { isLoading: false }]);
 
@@ -140,12 +141,12 @@ describe("ProfilePage", () => {
 	});
 
     test("shows loading state", async () => {
-        const { useGetUserProfileQuery } = require('../slices/usersApiSlice');
+        const { useGetUserProfileQuery } = (usersApi as unknown as Record<string, Mock>);
         useGetUserProfileQuery.mockReturnValue({
             data: null,
             error: null,
             isLoading: true,
-            refetch: jest.fn(() => Promise.resolve({ data: null }))
+            refetch: vi.fn(() => Promise.resolve({ data: null }))
         });
 
         const store = createTestStore();
@@ -156,9 +157,9 @@ describe("ProfilePage", () => {
 
         expect(screen.getByText("Loading...")).toBeInTheDocument();
     });	test("handles profile update error", async () => {
-		const { useUpdateUserMutation } = require('../slices/usersApiSlice');
-		const mockUpdateError = jest.fn().mockReturnValue({
-			unwrap: jest.fn(() => Promise.reject(new Error("Update failed")))
+		const { useUpdateUserMutation } = (usersApi as unknown as Record<string, Mock>);
+		const mockUpdateError = vi.fn().mockReturnValue({
+			unwrap: vi.fn(() => Promise.reject(new Error("Update failed")))
 		});
 		useUpdateUserMutation.mockReturnValue([mockUpdateError, { isLoading: false }]);
 

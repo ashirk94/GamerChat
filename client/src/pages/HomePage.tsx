@@ -29,16 +29,16 @@ function HeroVisual() {
 			<div className="hero-ring" />
 			<img src="/images/logo-mark.svg" alt="" className="hero-mark" />
 			<div className="hero-chip hero-chip-1">
-				<Avatar name="Aisha" size={30} />
+				<Avatar name="Karim" size={30} />
 				<div>
-					<strong>Aisha</strong>
+					<strong>Karim</strong>
 					<span>Raid starts at 9</span>
 				</div>
 			</div>
 			<div className="hero-chip hero-chip-2">
-				<Avatar name="Kwame" size={30} />
+				<Avatar name="Imani" size={30} />
 				<div>
-					<strong>Kwame</strong>
+					<strong>Imani</strong>
 					<span>GG! Same time tomorrow?</span>
 				</div>
 			</div>

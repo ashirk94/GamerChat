@@ -13,14 +13,14 @@ const BOB = { _id: "bbbbbbbbbbbbbbbbbbbbbbbb", displayName: "bob" };
 const MALLORY = { _id: "cccccccccccccccccccccccc", displayName: "mallory" };
 const GROUP_ID = "dddddddddddddddddddddddd"; // members: alice, bob
 
-jest.mock("../models/UserModel.js", () => ({
+vi.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn() }
+	default: { findById: vi.fn() }
 }));
 
-jest.mock("../models/GroupModel.js", () => ({
+vi.mock("../models/GroupModel.js", () => ({
 	__esModule: true,
-	default: { find: jest.fn() }
+	default: { find: vi.fn() }
 }));
 
 let httpServer: HttpServer;
@@ -54,12 +54,12 @@ const nextEvent = <T>(socket: ClientSocket, event: string) =>
 
 const tick = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 
-beforeAll((done) => {
-	jest.mocked(User.findById).mockImplementation(((id: string) =>
+beforeAll(async () => {
+	vi.mocked(User.findById).mockImplementation(((id: string) =>
 		Promise.resolve(
 			[ALICE, BOB, MALLORY].find((u) => u._id === id) ?? null
 		)) as never);
-	jest.mocked(Group.find).mockImplementation(((filter: { users: { toString(): string } }) =>
+	vi.mocked(Group.find).mockImplementation(((filter: { users: { toString(): string } }) =>
 		Promise.resolve(
 			[ALICE._id, BOB._id].includes(filter.users.toString())
 				? [{ _id: { toString: () => GROUP_ID } }]
@@ -68,19 +68,16 @@ beforeAll((done) => {
 
 	httpServer = createServer();
 	io = attachSocketServer(httpServer, []);
-	httpServer.listen(0, () => {
-		url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
-		done();
-	});
+	await new Promise<void>((resolve) => httpServer.listen(0, resolve));
+	url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
 });
 
 afterEach(() => {
 	clients.splice(0).forEach((socket) => socket.disconnect());
 });
 
-afterAll((done) => {
-	io.close();
-	httpServer.close(() => done());
+afterAll(async () => {
+	await io.close();
 });
 
 describe("parseCookies", () => {
@@ -130,7 +127,7 @@ describe("rooms", () => {
 	test("messages emitted by clients are ignored (sending goes through the API)", async () => {
 		const alice = await connected(ALICE);
 		const bob = await connected(BOB);
-		const bobReceived = jest.fn();
+		const bobReceived = vi.fn();
 		bob.on("chat-message", bobReceived);
 		bob.on("group-message", bobReceived);
 

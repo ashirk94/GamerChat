@@ -1,18 +1,17 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../test-utils";
 import GroupDetailsPage from "../pages/GroupDetailsPage";
 import type { GroupDetails, UserInfo } from "../types";
 
-const aisha: UserInfo = { _id: "a", email: "aisha@demo.test", displayName: "Aisha" };
+const karim: UserInfo = { _id: "a", email: "karim@demo.test", displayName: "Karim" };
 let mockGroup: GroupDetails;
 
-const mockRename = jest.fn();
-const mockAdd = jest.fn();
-const mockRemove = jest.fn();
-const mockLeave = jest.fn();
-jest.mock("../slices/groupsApiSlice", () => ({
+const mockRename = vi.fn();
+const mockAdd = vi.fn();
+const mockRemove = vi.fn();
+const mockLeave = vi.fn();
+vi.mock("../slices/groupsApiSlice", () => ({
 	useGetGroupDetailsQuery: () => ({ data: mockGroup, isLoading: false, error: undefined }),
 	useRenameGroupMutation: () => [mockRename, { isLoading: false }],
 	useAddUserToGroupMutation: () => [mockAdd, { isLoading: false }],
@@ -20,22 +19,22 @@ jest.mock("../slices/groupsApiSlice", () => ({
 	useLeaveGroupMutation: () => [mockLeave]
 }));
 
-// Aisha's friends: Mateo (already in the group) and Kwame (not yet)
+// Karim's friends: Camila (already in the group) and Imani (not yet)
 const mockFriends = {
 	friends: [
-		{ _id: "m", displayName: "Mateo" },
-		{ _id: "k", displayName: "Kwame" }
+		{ _id: "m", displayName: "Camila" },
+		{ _id: "k", displayName: "Imani" }
 	],
 	incoming: [],
 	outgoing: []
 };
-jest.mock("../slices/friendsApiSlice", () => ({
+vi.mock("../slices/friendsApiSlice", () => ({
 	useGetFriendsQuery: () => ({ data: mockFriends })
 }));
 
-const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({
-	...jest.requireActual("react-router-dom"),
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate
 }));
 
@@ -47,8 +46,8 @@ async function renderGroup(ownerId: string) {
 		name: "Raid Night",
 		ownerId,
 		members: [
-			{ _id: "a", displayName: "Aisha" },
-			{ _id: "m", displayName: "Mateo" }
+			{ _id: "a", displayName: "Karim" },
+			{ _id: "m", displayName: "Camila" }
 		]
 	};
 	await act(async () => {
@@ -57,7 +56,7 @@ async function renderGroup(ownerId: string) {
 				<Route path="/groups/:groupId" element={<GroupDetailsPage />} />
 			</Routes>,
 			{
-				preloadedState: { auth: { userInfo: aisha, token: null, profile: null } },
+				preloadedState: { auth: { userInfo: karim, token: null, profile: null } },
 				route: "/groups/g1"
 			}
 		);
@@ -65,7 +64,7 @@ async function renderGroup(ownerId: string) {
 }
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	[mockRename, mockAdd, mockRemove, mockLeave].forEach((m) => m.mockReturnValue(ok()));
 });
 
@@ -79,7 +78,7 @@ describe("GroupDetailsPage", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Save name" }));
 		await waitFor(() => expect(mockRename).toHaveBeenCalledWith({ groupId: "g1", name: "Raid Night 2" }));
 
-		fireEvent.click(screen.getByRole("button", { name: "Remove Mateo from the group" }));
+		fireEvent.click(screen.getByRole("button", { name: "Remove Camila from the group" }));
 		await waitFor(() => expect(mockRemove).toHaveBeenCalledWith({ groupId: "g1", userId: "m" }));
 	});
 
@@ -93,7 +92,7 @@ describe("GroupDetailsPage", () => {
 		await renderGroup("m");
 		const picker = screen.getByRole("combobox", { name: "Friend to add" });
 		const options = [...(picker as HTMLSelectElement).options].map((o) => o.textContent);
-		expect(options).toEqual(["Add a friend…", "Kwame"]); // Mateo is already a member
+		expect(options).toEqual(["Add a friend…", "Imani"]); // Camila is already a member
 
 		fireEvent.change(picker, { target: { value: "k" } });
 		fireEvent.click(screen.getByRole("button", { name: "Add" }));

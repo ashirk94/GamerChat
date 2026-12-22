@@ -1,3 +1,4 @@
+import type { Mock } from "vitest";
 import request from "supertest";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -18,30 +19,30 @@ const BOB = { _id: oid(), displayName: "bob" }; // member
 const MALLORY = { _id: oid(), displayName: "mallory" }; // not a member
 const GROUP_ID = oid();
 
-jest.mock("../models/UserModel.js", () => ({
+vi.mock("../models/UserModel.js", () => ({
 	__esModule: true,
-	default: { findById: jest.fn(), find: jest.fn(), updateMany: jest.fn() }
+	default: { findById: vi.fn(), find: vi.fn(), updateMany: vi.fn() }
 }));
 
-jest.mock("../models/GroupModel.js", () => {
-	const MockGroup = jest.fn();
-	Object.assign(MockGroup, { findOne: jest.fn(), find: jest.fn() });
+vi.mock("../models/GroupModel.js", () => {
+	const MockGroup = vi.fn();
+	Object.assign(MockGroup, { findOne: vi.fn(), find: vi.fn() });
 	return { __esModule: true, default: MockGroup };
 });
 
 // alice's only friend is bob
-jest.mock("../utils/friends.js", () => ({ areFriends: jest.fn(), friendsAmong: jest.fn() }));
+vi.mock("../utils/friends.js", () => ({ areFriends: vi.fn(), friendsAmong: vi.fn() }));
 
-jest.mock("../models/MessageModel.js", () => {
-	const MockMessage = jest.fn();
-	Object.assign(MockMessage, { find: jest.fn(), updateMany: jest.fn() });
+vi.mock("../models/MessageModel.js", () => {
+	const MockMessage = vi.fn();
+	Object.assign(MockMessage, { find: vi.fn(), updateMany: vi.fn() });
 	return { __esModule: true, default: MockMessage };
 });
 
-const GroupMock = Group as unknown as jest.Mock & { findOne: jest.Mock; find: jest.Mock };
-const MessageMock = Message as unknown as jest.Mock & {
-	find: jest.Mock;
-	updateMany: jest.Mock;
+const GroupMock = Group as unknown as Mock & { findOne: Mock; find: Mock };
+const MessageMock = Message as unknown as Mock & {
+	find: Mock;
+	updateMany: Mock;
 };
 
 const authCookie = (user: { _id: mongoose.Types.ObjectId }) =>
@@ -55,21 +56,21 @@ app.use(notFound);
 app.use(errorHandler);
 
 beforeEach(() => {
-	jest.clearAllMocks();
-	jest.spyOn(console, "error").mockImplementation(() => {});
+	vi.clearAllMocks();
+	vi.spyOn(console, "error").mockImplementation(() => {});
 
 	const users = [ALICE, BOB, MALLORY];
-	jest.mocked(User.findById).mockImplementation(((id: unknown) =>
+	vi.mocked(User.findById).mockImplementation(((id: unknown) =>
 		Promise.resolve(users.find((u) => u._id.equals(String(id))) ?? null)) as never);
-	jest.mocked(User.find).mockImplementation(((filter: { _id: { $in: string[] } }) =>
+	vi.mocked(User.find).mockImplementation(((filter: { _id: { $in: string[] } }) =>
 		Promise.resolve(
 			users.filter((u) => filter._id.$in.includes(u._id.toString()))
 		)) as never);
-	jest.mocked(User.updateMany).mockResolvedValue({} as never);
-	jest.mocked(friendsAmong).mockImplementation(async (_me, others) =>
+	vi.mocked(User.updateMany).mockResolvedValue({} as never);
+	vi.mocked(friendsAmong).mockImplementation(async (_me, others) =>
 		new Set(others.map(String).filter((id) => id === BOB._id.toString()))
 	);
-	jest.mocked(areFriends).mockImplementation(async (_a, b) => String(b) === BOB._id.toString());
+	vi.mocked(areFriends).mockImplementation(async (_a, b) => String(b) === BOB._id.toString());
 
 	// Group.findOne({ _id, users: callerId }) only matches for members
 	GroupMock.findOne.mockImplementation((filter: { _id: string; users: unknown }) => {
@@ -79,21 +80,21 @@ beforeEach(() => {
 			_id: GROUP_ID,
 			users: [ALICE._id, BOB._id],
 			messages: [],
-			save: jest.fn().mockResolvedValue(undefined),
-			populate: jest.fn().mockResolvedValue(undefined)
+			save: vi.fn().mockResolvedValue(undefined),
+			populate: vi.fn().mockResolvedValue(undefined)
 		});
 	});
 	GroupMock.mockImplementation((doc: object) => ({
 		save: () => Promise.resolve({ _id: GROUP_ID, ...doc })
 	}));
 	MessageMock.find.mockReturnValue({
-		sort: () => ({ populate: jest.fn().mockResolvedValue([]) })
+		sort: () => ({ populate: vi.fn().mockResolvedValue([]) })
 	});
 	MessageMock.updateMany.mockResolvedValue({});
 	MessageMock.mockImplementation((doc: object) => ({
 		_id: oid(),
 		...doc,
-		save: jest.fn().mockResolvedValue(undefined)
+		save: vi.fn().mockResolvedValue(undefined)
 	}));
 });
 

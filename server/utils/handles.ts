@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-// Usernames are unique, lowercase handles (like @aisha); display names are the
+// Usernames are unique, lowercase handles (like @karim); display names are the
 // friendlier, free-form names shown in the UI. Friend codes are short shareable
 // codes (like AB3D-7KQ2) that let someone send you a friend request.
 
@@ -31,7 +31,7 @@ export function parseFriendCode(value: string): string | null {
 	return FRIEND_CODE_PATTERN.test(code) ? code : null;
 }
 
-/** A starting point for a username, made from a display name: "Mei Chen!" becomes "mei_chen". */
+/** A starting point for a username, made from a display name: "Jiwoo Kim!" becomes "jiwoo_kim". */
 export function usernameFromDisplayName(displayName: string): string {
 	const base = displayName
 		.toLowerCase()

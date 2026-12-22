@@ -8,7 +8,6 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { createChatApp, type ChatApp } from "../app.js";
 import { seedDemoData, DEMO_PASSWORD } from "../demo/seed.js";
 
-jest.setTimeout(60_000);
 process.env.JWT_SECRET = "forum-test-secret";
 
 let mongo: MongoMemoryServer;
@@ -42,7 +41,7 @@ beforeAll(async () => {
 	chat = createChatApp();
 	await new Promise<void>((resolve) => chat.httpServer.listen(0, resolve));
 	baseUrl = `http://localhost:${(chat.httpServer.address() as AddressInfo).port}`;
-	for (const name of ["aisha", "mateo", "mei", "kwame"]) cookies[name] = await login(`${name}@demo.test`);
+	for (const name of ["karim", "camila", "jiwoo", "imani"]) cookies[name] = await login(`${name}@demo.test`);
 });
 
 afterAll(async () => {
@@ -58,41 +57,41 @@ test("requires login", async () => {
 });
 
 test("lists seeded posts, newest activity first, without bodies", async () => {
-	const { status, body } = await api("aisha", "GET", "/posts");
+	const { status, body } = await api("karim", "GET", "/posts");
 	expect(status).toBe(200);
-	expect(body.total).toBe(5);
+	expect(body.total).toBe(7);
 	expect(body.posts[0].title).toMatch(/second healer/);
 	expect(body.posts[0].body).toBeUndefined();
-	expect(body.posts[0].author.displayName).toBe("Aisha");
+	expect(body.posts[0].author.displayName).toBe("Karim");
 });
 
 test("filters by category, genre, and skill (which also includes 'Any')", async () => {
-	const lfg = await api("aisha", "GET", "/posts?category=looking-for-group");
-	expect(lfg.body.posts).toHaveLength(2);
+	const lfg = await api("karim", "GET", "/posts?category=looking-for-group");
+	expect(lfg.body.posts).toHaveLength(3);
 
-	const fighting = await api("aisha", "GET", "/posts?genre=Fighting");
+	const fighting = await api("karim", "GET", "/posts?genre=Fighting");
 	expect(fighting.body.posts.map((p: any) => p.game)).toEqual(["Clash Legends"]);
 
-	const beginner = await api("aisha", "GET", "/posts?skill=Beginner");
+	const beginner = await api("karim", "GET", "/posts?skill=Beginner");
 	const titles = beginner.body.posts.map((p: any) => p.skillLevel);
 	expect(titles.every((level: string) => level === "Beginner" || level === "Any")).toBe(true);
 	expect(titles).toContain("Beginner");
 
-	const search = await api("aisha", "GET", "/posts?q=duo");
+	const search = await api("karim", "GET", "/posts?q=duo");
 	expect(search.body.posts).toHaveLength(1);
 
-	expect((await api("aisha", "GET", "/posts?genre=Nonsense")).status).toBe(400);
-	expect((await api("aisha", "GET", "/posts?skill=Godlike")).status).toBe(400);
+	expect((await api("karim", "GET", "/posts?genre=Nonsense")).status).toBe(400);
+	expect((await api("karim", "GET", "/posts?skill=Godlike")).status).toBe(400);
 });
 
 test("a regex in the search box is treated as plain text", async () => {
-	const { status, body } = await api("aisha", "GET", "/posts?q=.*");
+	const { status, body } = await api("karim", "GET", "/posts?q=.*");
 	expect(status).toBe(200);
 	expect(body.total).toBe(0);
 });
 
 test("creates a post, replies to it, and bumps the thread", async () => {
-	const created = await api("mei", "POST", "/posts", {
+	const created = await api("jiwoo", "POST", "/posts", {
 		title: "Anyone up for co-op horror this weekend?",
 		body: "Looking for two more people.",
 		category: "looking-for-group",
@@ -103,57 +102,57 @@ test("creates a post, replies to it, and bumps the thread", async () => {
 	expect(created.status).toBe(201);
 	const id = created.body._id;
 
-	const reply = await api("kwame", "POST", `/posts/${id}/replies`, { body: "Count me in!" });
+	const reply = await api("imani", "POST", `/posts/${id}/replies`, { body: "Count me in!" });
 	expect(reply.status).toBe(201);
 
-	const thread = await api("mei", "GET", `/posts/${id}`);
+	const thread = await api("jiwoo", "GET", `/posts/${id}`);
 	expect(thread.body.post.replyCount).toBe(1);
 	expect(thread.body.post.genres).toEqual(["Horror", "Survival & Sandbox"]);
 	expect(thread.body.replies).toHaveLength(1);
-	expect(thread.body.replies[0].author.displayName).toBe("Kwame");
+	expect(thread.body.replies[0].author.displayName).toBe("Imani");
 
-	const list = await api("mei", "GET", "/posts");
+	const list = await api("jiwoo", "GET", "/posts");
 	expect(list.body.posts[0]._id).toBe(id);
 });
 
 test("rejects invalid posts", async () => {
 	const valid = { title: "t", body: "b", category: "general" };
-	expect((await api("mei", "POST", "/posts", { ...valid, title: "" })).status).toBe(400);
-	expect((await api("mei", "POST", "/posts", { ...valid, category: "spam" })).status).toBe(400);
-	expect((await api("mei", "POST", "/posts", { ...valid, genres: ["Made Up"] })).status).toBe(400);
-	expect((await api("mei", "POST", "/posts", { ...valid, skillLevel: "Godlike" })).status).toBe(400);
-	expect((await api("mei", "POST", "/posts", { ...valid, title: "x".repeat(121) })).status).toBe(400);
-	expect((await api("mei", "POST", "/posts", { ...valid, title: { $ne: null } })).status).toBe(400);
-	expect((await api("mei", "GET", "/posts/not-an-id")).status).toBe(400);
-	expect((await api("mei", "GET", `/posts/${new mongoose.Types.ObjectId()}`)).status).toBe(404);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, title: "" })).status).toBe(400);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, category: "spam" })).status).toBe(400);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, genres: ["Made Up"] })).status).toBe(400);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, skillLevel: "Godlike" })).status).toBe(400);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, title: "x".repeat(121) })).status).toBe(400);
+	expect((await api("jiwoo", "POST", "/posts", { ...valid, title: { $ne: null } })).status).toBe(400);
+	expect((await api("jiwoo", "GET", "/posts/not-an-id")).status).toBe(400);
+	expect((await api("jiwoo", "GET", `/posts/${new mongoose.Types.ObjectId()}`)).status).toBe(404);
 });
 
 test("only the author can delete a post or reply", async () => {
-	const created = await api("mateo", "POST", "/posts", { title: "Temp", body: "Temp", category: "general" });
+	const created = await api("camila", "POST", "/posts", { title: "Temp", body: "Temp", category: "general" });
 	const id = created.body._id;
-	const reply = await api("kwame", "POST", `/posts/${id}/replies`, { body: "hello" });
+	const reply = await api("imani", "POST", `/posts/${id}/replies`, { body: "hello" });
 
-	expect((await api("kwame", "DELETE", `/posts/${id}`)).status).toBe(404);
-	expect((await api("mateo", "DELETE", `/posts/${id}/replies/${reply.body._id}`)).status).toBe(404);
+	expect((await api("imani", "DELETE", `/posts/${id}`)).status).toBe(404);
+	expect((await api("camila", "DELETE", `/posts/${id}/replies/${reply.body._id}`)).status).toBe(404);
 
-	expect((await api("kwame", "DELETE", `/posts/${id}/replies/${reply.body._id}`)).status).toBe(200);
-	expect((await api("mateo", "GET", `/posts/${id}`)).body.post.replyCount).toBe(0);
+	expect((await api("imani", "DELETE", `/posts/${id}/replies/${reply.body._id}`)).status).toBe(200);
+	expect((await api("camila", "GET", `/posts/${id}`)).body.post.replyCount).toBe(0);
 
-	expect((await api("mateo", "DELETE", `/posts/${id}`)).status).toBe(200);
-	expect((await api("mateo", "GET", `/posts/${id}`)).status).toBe(404);
+	expect((await api("camila", "DELETE", `/posts/${id}`)).status).toBe(200);
+	expect((await api("camila", "GET", `/posts/${id}`)).status).toBe(404);
 });
 
 test("player directory groups by skill and genre and hides private profiles", async () => {
-	const all = await api("aisha", "GET", "/players");
+	const all = await api("karim", "GET", "/players");
 	const names = all.body.map((p: any) => p.displayName);
-	expect(names).toContain("Mateo");
-	expect(names).not.toContain("Priya"); // Private profile
+	expect(names).toContain("Camila");
+	expect(names).not.toContain("Arjun"); // Private profile
 
-	const competitive = await api("aisha", "GET", "/players?skill=Competitive");
-	expect(competitive.body.map((p: any) => p.displayName)).toEqual(["Mateo"]);
+	const competitive = await api("karim", "GET", "/players?skill=Competitive");
+	expect(competitive.body.map((p: any) => p.displayName)).toEqual(["Camila"]);
 
-	const rpg = await api("aisha", "GET", "/players?genre=RPG");
-	expect(rpg.body.map((p: any) => p.displayName).sort()).toEqual(["Aisha", "Kwame"]);
+	const rpg = await api("karim", "GET", "/players?genre=RPG");
+	expect(rpg.body.map((p: any) => p.displayName).sort()).toEqual(["Imani", "Karim"]);
 	expect(rpg.body[0]).not.toHaveProperty("email");
 });
 
@@ -163,7 +162,7 @@ test("profile updates validate and store skill level and genres", async () => {
 		for (const [key, value] of Object.entries(fields)) form.append(key, value);
 		const res = await fetch(`${baseUrl}/api/users/profile`, {
 			method: "PUT",
-			headers: { Cookie: cookies.mei },
+			headers: { Cookie: cookies.jiwoo },
 			body: form
 		});
 		return { status: res.status, body: (await res.json()) as any };

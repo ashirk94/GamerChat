@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="imani">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b4a3a"/><stop offset="1" stop-color="#3f7a5b"/></linearGradient></defs>
+<rect width="256" height="256" fill="url(#bg)"/>
+<g fill="#120d0b"><circle cx="194.0" cy="100.0" r="27"/><circle cx="190.8" cy="80.8" r="27"/><circle cx="181.4" cy="63.6" r="27"/><circle cx="166.8" cy="49.8" r="27"/><circle cx="148.4" cy="41.0" r="27"/><circle cx="128.0" cy="38.0" r="27"/><circle cx="107.6" cy="41.0" r="27"/><circle cx="89.2" cy="49.8" r="27"/><circle cx="74.6" cy="63.6" r="27"/><circle cx="65.2" cy="80.8" r="27"/><circle cx="62.0" cy="100.0" r="27"/><circle cx="60" cy="150" r="24"/><circle cx="196" cy="150" r="24"/><circle cx="66" cy="178" r="20"/><circle cx="190" cy="178" r="20"/></g>
+<rect x="108" y="150" width="40" height="50" rx="12" fill="#5c3825"/>
+<path d="M26 256 C26 208 70 190 128 190 C186 190 230 208 230 256 Z" fill="#e5b32f"/>
+<path d="M104 192 C112 212 144 212 152 192 C146 200 110 200 104 192 Z" fill="#5c3825"/>
+<circle cx="77" cy="122" r="10" fill="#6e452f"/><circle cx="179" cy="122" r="10" fill="#6e452f"/>
+<ellipse cx="128" cy="116" rx="51" ry="60" fill="#6e452f"/>
+
+<g fill="#120d0b"><circle cx="176.9" cy="78.3" r="22"/><circle cx="167.8" cy="66.3" r="22"/><circle cx="154.0" cy="57.4" r="22"/><circle cx="137.0" cy="52.6" r="22"/><circle cx="119.0" cy="52.6" r="22"/><circle cx="102.0" cy="57.4" r="22"/><circle cx="88.2" cy="66.3" r="22"/><circle cx="79.1" cy="78.3" r="22"/></g>
+<g fill="#241915"><ellipse cx="107" cy="120" rx="5.5" ry="6.5"/><ellipse cx="149" cy="120" rx="5.5" ry="6.5"/></g>
+<g fill="#fff"><circle cx="109" cy="118" r="1.8"/><circle cx="151" cy="118" r="1.8"/></g>
+<g fill="none" stroke="#120d0b" stroke-width="4" stroke-linecap="round"><path d="M93 105 Q107 97 120 104"/><path d="M136 104 Q149 97 163 105"/></g>
+
+<path d="M128 124 C124 136 122 142 128 143 C133 143 132 137 128 124" fill="none" stroke="#5c3825" stroke-width="3" stroke-linecap="round"/>
+<path d="M110 154 Q128 170 146 154" fill="none" stroke="#7a3b36" stroke-width="5" stroke-linecap="round"/>
+</svg>

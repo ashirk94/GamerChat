@@ -1,26 +1,25 @@
-import "setimmediate";
 import { screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { toast } from "react-toastify";
 import { renderWithProviders } from "../test-utils";
 import LoginPage from "../pages/LoginPage";
 import { useLoginMutation } from "../slices/usersApiSlice";
 
-jest.mock("../slices/usersApiSlice", () => ({
-	useLoginMutation: jest.fn()
+vi.mock("../slices/usersApiSlice", () => ({
+	useLoginMutation: vi.fn()
 }));
 
-const mockNavigate = jest.fn();
-jest.mock("react-router-dom", () => ({
-	...jest.requireActual("react-router-dom"),
+const mockNavigate = vi.fn();
+vi.mock("react-router-dom", async () => ({
+	...(await vi.importActual<typeof import("react-router-dom")>("react-router-dom")),
 	useNavigate: () => mockNavigate
 }));
 
-const mockLogin = jest.fn();
+const mockLogin = vi.fn();
 
 beforeEach(() => {
-	jest.clearAllMocks();
+	vi.clearAllMocks();
 	localStorage.clear();
-	jest.mocked(useLoginMutation).mockReturnValue([mockLogin, { isLoading: false }] as never);
+	vi.mocked(useLoginMutation).mockReturnValue([mockLogin, { isLoading: false }] as never);
 });
 
 async function renderLogin() {
