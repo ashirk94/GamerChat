@@ -25,11 +25,13 @@ interface AvatarProps {
 	src?: string | null;
 	size?: number;
 	className?: string;
+	/** Show a green dot when true (omit for no status). */
+	online?: boolean;
 }
 
-function Avatar({ name, src, size = 36, className = "" }: AvatarProps) {
+function Avatar({ name, src, size = 36, className = "", online }: AvatarProps) {
 	const initial = name.trim().charAt(0).toUpperCase() || "?";
-	return (
+	const avatar = (
 		<span
 			className={`avatar ${className}`}
 			style={{
@@ -41,6 +43,16 @@ function Avatar({ name, src, size = 36, className = "" }: AvatarProps) {
 			aria-hidden="true">
 			{src ? <img src={src} alt="" /> : initial}
 		</span>
+	);
+
+	// The dot sits outside the (clipped) round avatar
+	return online ? (
+		<span className="avatar-wrap">
+			{avatar}
+			<span className="status-dot" aria-hidden="true" />
+		</span>
+	) : (
+		avatar
 	);
 }
 

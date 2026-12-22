@@ -43,6 +43,12 @@ export function emitGroupMessage(message: MessageDocument, groupId: Id): void {
 	io.to(groupRoom(groupId)).emit("group-message", toPayload(message));
 }
 
+/** Tells everyone in a conversation that a message changed (its reactions). */
+export function emitMessageUpdate(message: MessageDocument, rooms: string[]): void {
+	if (!io || rooms.length === 0) return;
+	io.to(rooms).emit("message-updated", toPayload(message));
+}
+
 /** Tells a user (in every open tab) that their friends or friend requests changed. */
 export function emitFriendsUpdate(userId: Id, event: FriendsEvent): void {
 	if (!io) return;

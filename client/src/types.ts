@@ -61,6 +61,10 @@ export interface ChatMessage {
 	group?: string;
 	seen?: boolean;
 	timestamp: string;
+	/** One entry per person per emoji (user is a user id). */
+	reactions?: { emoji: string; user: string }[];
+	replyTo?: string;
+	replyPreview?: { sender: string; text: string };
 }
 
 export interface Group {
@@ -128,15 +132,39 @@ export interface GroupsEvent {
 	groupName?: string;
 }
 
+/** Pushed when a friend or group member starts or stops typing. */
+export interface TypingEvent {
+	userId: string;
+	displayName: string;
+	groupId?: string;
+	typing: boolean;
+}
+
+export type TypingConversation =
+	| { type: "direct"; displayName: string }
+	| { type: "group"; groupId: string };
+
+export interface PresenceEvent {
+	userId: string;
+	online: boolean;
+}
+
 export interface ServerToClientEvents {
 	"chat-message": (msg: ChatMessage) => void;
 	"group-message": (msg: ChatMessage) => void;
 	"friends-updated": (event: FriendsEvent) => void;
 	"groups-updated": (event: GroupsEvent) => void;
+	"message-updated": (msg: ChatMessage) => void;
+	typing: (event: TypingEvent) => void;
+	"presence-snapshot": (onlineUserIds: string[]) => void;
+	"presence-updated": (event: PresenceEvent) => void;
 }
 
-// The socket is receive-only; messages are sent through the REST API
-export type ClientToServerEvents = Record<string, never>;
+// Messages are sent through the REST API; the socket only carries these signals
+export interface ClientToServerEvents {
+	typing: (payload: { conversation: TypingConversation; typing: boolean }) => void;
+	"presence-request": () => void;
+}
 
 // --- Forum -------------------------------------------------------------------
 
