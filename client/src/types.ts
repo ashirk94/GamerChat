@@ -10,6 +10,7 @@ export interface UserInfo {
 	_id: string;
 	email: string;
 	displayName: string;
+	username?: string;
 	profilePicture?: ProfilePicture | null;
 	fullName?: string;
 	location?: string;
@@ -24,6 +25,9 @@ export interface UserProfile {
 	_id: string;
 	email: string;
 	displayName: string;
+	username?: string;
+	/** Shareable code others can use to send you a friend request. */
+	friendCode?: string;
 	visibility?: string;
 	fullName?: string;
 	bio?: string;
@@ -97,6 +101,7 @@ export type Relationship = "self" | "friends" | "incoming" | "outgoing" | "none"
 
 /** GET /api/users/user/:displayName: another user's profile, as you may see it. */
 export interface PublicProfile extends UserSummary {
+	username?: string;
 	memberSince?: string;
 	visibility: string;
 	relationship: Relationship;
@@ -198,4 +203,9 @@ export interface PlayerFilters {
 	skill?: string;
 	genre?: string;
 	q?: string;
+}
+
+/** A match from the "add a friend" search (GET /api/users/search). */
+export interface UserSearchResult extends UserSummary {
+	username: string | null;
 }

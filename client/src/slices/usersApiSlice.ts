@@ -1,5 +1,5 @@
 import { apiSlice } from "./apiSlice";
-import type { PublicProfile, UserInfo, UserProfile, UserSummary } from "../types";
+import type { UserSearchResult, PublicProfile, UserInfo, UserProfile, UserSummary } from "../types";
 
 const USERS_URL = "/users";
 
@@ -10,6 +10,7 @@ export interface LoginRequest {
 
 export interface RegisterRequest {
 	displayName: string;
+	username?: string;
 	email: string;
 	password: string;
 }
@@ -69,7 +70,16 @@ export const userApiSlice = apiSlice.injectEndpoints({
 			query: () => ({
 				url: `${USERS_URL}/profile`,
 				method: "GET"
-			})
+			}),
+			providesTags: ["Me"]
+		}),
+		// People whose username or display name starts with what you typed
+		searchUsers: builder.query<UserSearchResult[], string>({
+			query: (q) => ({ url: `${USERS_URL}/search`, params: { q } })
+		}),
+		resetFriendCode: builder.mutation<{ friendCode: string }, void>({
+			query: () => ({ url: `${USERS_URL}/friend-code/reset`, method: "POST" }),
+			invalidatesTags: ["Me"]
 		})
 	})
 });
@@ -83,5 +93,7 @@ export const {
 	useGetAllUsersQuery,
 	useForgotPasswordMutation,
 	useResetPasswordMutation,
-	useGetPublicProfileQuery
+	useGetPublicProfileQuery,
+	useSearchUsersQuery,
+	useResetFriendCodeMutation
 } = userApiSlice;

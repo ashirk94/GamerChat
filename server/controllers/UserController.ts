@@ -1,12 +1,13 @@
 import asyncHandler from "express-async-handler";
 import type { Request, Response } from "express";
 import type { Types } from "mongoose";
-import User, { findUserByDisplayName } from "../models/UserModel.js";
+import User, { findUserByDisplayName, findUserByUsername } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
 import Friendship, { pairKeyFor } from "../models/FriendshipModel.js";
 import generateToken from "../utils/generateToken.js";
 import { publicUser, serializeProfilePicture } from "../utils/publicUser.js";
-import { isSkillLevel, parseGenresInput } from "../utils/gamerTags.js";
+import { isSkillLevel, parseGenresInput, escapeRegExp } from "../utils/gamerTags.js";
+import { generateFriendCode, isValidUsername, normalizeUsername } from "../utils/handles.js";
 import {
 	isDuplicateKeyError,
 	optionalString,
@@ -16,6 +17,7 @@ import {
 // Request bodies are untrusted: every field is validated before use.
 interface RegisterBody {
 	displayName?: unknown;
+	username?: unknown;
 	email?: unknown;
 	password?: unknown;
 }
@@ -35,6 +37,7 @@ interface UpdateProfileBody {
 	visibility?: unknown;
 	skillLevel?: unknown;
 	genres?: unknown;
+	username?: unknown;
 }
 
 
@@ -49,6 +52,21 @@ async function assertDisplayNameAvailable(
 		res.status(400);
 		throw new Error("Display name is already taken");
 	}
+}
+
+/** Validates a username from a request and responds 400 if it's malformed or taken. */
+async function parseAvailableUsername(res: Response, value: unknown, exceptUserId?: Types.ObjectId) {
+	const username = normalizeUsername(requireString(res, value, "username"));
+	if (!isValidUsername(username)) {
+		res.status(400);
+		throw new Error("Usernames are 3-20 characters: letters, numbers, and underscores");
+	}
+	const existing = await findUserByUsername(username, "_id");
+	if (existing && !(exceptUserId && existing._id.equals(exceptUserId))) {
+		res.status(400);
+		throw new Error("Username is already taken");
+	}
+	return username;
 }
 
 // Responds 400 if the email already belongs to another user
@@ -93,7 +111,13 @@ const registerUser = asyncHandler(
 		await assertEmailAvailable(res, email as string);
 		await assertDisplayNameAvailable(res, name);
 
-		const user = new User({ displayName: name, email, password });
+		// Optional: without one, a username is derived from the display name
+		const username =
+			req.body.username === undefined || req.body.username === ""
+				? undefined
+				: await parseAvailableUsername(res, req.body.username);
+
+		const user = new User({ displayName: name, email, password, username });
 
 		try {
 			await user.save();
@@ -110,7 +134,8 @@ const registerUser = asyncHandler(
 		res.status(201).json({
 			_id: user.id,
 			email: user.email,
-			displayName: user.displayName
+			displayName: user.displayName,
+			username: user.username
 		});
 	}
 );
@@ -135,6 +160,7 @@ const loginUser = asyncHandler(
 				_id: user.id,
 				email: user.email,
 				displayName: user.displayName,
+				username: user.username,
 				profilePicture: serializeProfilePicture(user.profilePicture)
 			});
 		} else {
@@ -172,6 +198,11 @@ const updateUserProfile = asyncHandler(
 		if (newEmail && newEmail !== user.email) {
 			await assertEmailAvailable(res, newEmail, user._id);
 			user.email = newEmail;
+		}
+
+		if (req.body.username !== undefined && req.body.username !== "") {
+			const username = await parseAvailableUsername(res, req.body.username, user._id);
+			if (username !== user.username) user.username = username;
 		}
 
 		user.fullName = optionalString(req.body.fullName) ?? user.fullName;
@@ -225,6 +256,8 @@ const updateUserProfile = asyncHandler(
 		res.json({
 			_id: updatedUser._id,
 			displayName: updatedUser.displayName,
+			username: updatedUser.username,
+			friendCode: updatedUser.friendCode,
 			fullName: updatedUser.fullName,
 			location: updatedUser.location,
 			bio: updatedUser.bio,
@@ -242,10 +275,14 @@ const getUserProfile = asyncHandler(async (req, res, next) => {
 	try {
 		const user = await User.findById(req.user!._id);
 		if (user) {
+			// Accounts from before usernames and friend codes get them on first visit
+			if (!user.username || !user.friendCode) await user.save();
 			res.json({
 				_id: user._id,
 				email: user.email,
 				displayName: user.displayName,
+				username: user.username,
+				friendCode: user.friendCode,
 				visibility: user.visibility,
 				fullName: user.fullName,
 				bio: user.bio,
@@ -271,10 +308,11 @@ const getUserProfile = asyncHandler(async (req, res, next) => {
 const getUserByDisplayName = asyncHandler(
 	async (req: Request<{ displayName: string }>, res) => {
 		const me = req.user!;
-		const user = await findUserByDisplayName(
-			req.params.displayName,
-			"displayName profilePicture fullName bio location visibility skillLevel genres createdAt"
-		);
+		const fields = "displayName username profilePicture fullName bio location visibility skillLevel genres createdAt";
+		// The profile URL is the display name; a username works too
+		const user =
+			(await findUserByDisplayName(req.params.displayName, fields)) ??
+			(await findUserByUsername(normalizeUsername(req.params.displayName), fields));
 
 		if (!user) {
 			res.status(404);
@@ -299,6 +337,7 @@ const getUserByDisplayName = asyncHandler(
 
 		res.json({
 			...publicUser(user),
+			username: user.username,
 			memberSince: user.createdAt,
 			visibility,
 			// Gaming tags are public, except for people who keep their profile private
@@ -322,7 +361,40 @@ const getAllUsers = asyncHandler(async (req, res) => {
 	res.json(users.map((user) => ({ _id: user._id, displayName: user.displayName })));
 });
 
+// Matches people by the start of their username or display name, for the
+// "add a friend" box. Returns a handful of results, never the caller.
+const searchUsers = asyncHandler(async (req, res) => {
+	const raw = typeof req.query.q === "string" ? req.query.q.trim().replace(/^@/, "") : "";
+	if (raw === "") {
+		res.json([]);
+		return;
+	}
+	const prefix = new RegExp(`^${escapeRegExp(raw.slice(0, 30))}`, "i");
+	const users = await User.find(
+		{ _id: { $ne: req.user!._id }, $or: [{ username: prefix }, { displayName: prefix }] },
+		"displayName username profilePicture"
+	)
+		.sort({ displayName: 1 })
+		.limit(6);
+
+	res.json(users.map((user) => ({ ...publicUser(user), username: user.username ?? null })));
+});
+
+// Replaces your friend code, so an old one that was shared widely stops working
+const resetFriendCode = asyncHandler(async (req, res) => {
+	const user = await User.findById(req.user!._id);
+	if (!user) {
+		res.status(404);
+		throw new Error("User not found");
+	}
+	user.friendCode = generateFriendCode();
+	await user.save();
+	res.json({ friendCode: user.friendCode });
+});
+
 export {
+	searchUsers,
+	resetFriendCode,
 	registerUser,
 	loginUser,
 	logoutUser,

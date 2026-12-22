@@ -159,6 +159,7 @@ const UserProfilePage = () => {
 						<div className="min-w-0">
 							<h1 className="profile-name text-truncate">{name}</h1>
 							<div className="profile-email">
+								{profile.username && <span className="me-2">@{profile.username}</span>}
 								{status && (
 									<Badge bg="secondary" className="me-2 profile-status">
 										{status}

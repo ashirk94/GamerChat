@@ -6,7 +6,9 @@ import {
 	getUserByDisplayName,
 	updateUserProfile,
 	getUserProfile,
-	getAllUsers
+	getAllUsers,
+	searchUsers,
+	resetFriendCode
 } from "../controllers/UserController.js";
 import { forgotPassword, resetPassword } from "../controllers/PasswordController.js";
 import { protect } from "../middleware/authMiddleware.js";
@@ -26,6 +28,8 @@ router.put(
 	upload.single("profilePicture"),
 	updateUserProfile
 );
+router.get("/search", protect, searchUsers);
+router.post("/friend-code/reset", protect, resetFriendCode);
 router.get("/user/:displayName", protect, getUserByDisplayName);
 router.get("/", protect, getAllUsers);
 

@@ -1,11 +1,12 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Alert, Button, Container, Form, Modal, Spinner } from "react-bootstrap";
-import { FaCheck, FaCommentDots, FaTimes, FaUserMinus, FaUserPlus, FaUserFriends } from "react-icons/fa";
+import { Alert, Button, Container, Form, Modal } from "react-bootstrap";
+import { FaCheck, FaCommentDots, FaTimes, FaUserMinus, FaUserFriends } from "react-icons/fa";
 import { toast } from "react-toastify";
+import AddFriendBox, { type ConnectionStatus } from "../components/AddFriendBox";
 import Avatar from "../components/Avatar";
+import FriendCodeCard from "../components/FriendCodeCard";
 import Loader from "../components/Loader";
-import { useAppSelector } from "../reduxStore";
 import {
 	useAcceptFriendRequestMutation,
 	useCancelFriendRequestMutation,
@@ -14,7 +15,6 @@ import {
 	useRemoveFriendMutation,
 	useSendFriendRequestMutation
 } from "../slices/friendsApiSlice";
-import { useGetAllUsersQuery } from "../slices/usersApiSlice";
 import { getErrorMessage } from "../utils/errorMessage";
 import type { Friend, ProfilePicture, UserSummary } from "../types";
 
@@ -28,35 +28,30 @@ function friendsSinceLabel(date?: string): string {
 
 const FriendsPage = () => {
 	const navigate = useNavigate();
-	const currentUser = useAppSelector((state) => state.auth.userInfo)!;
 
 	const { data, isLoading, error } = useGetFriendsQuery();
-	const { data: allUsers = [] } = useGetAllUsersQuery();
 	const [sendRequest, { isLoading: isSending }] = useSendFriendRequestMutation();
 	const [acceptRequest] = useAcceptFriendRequestMutation();
 	const [declineRequest] = useDeclineFriendRequestMutation();
 	const [cancelRequest] = useCancelFriendRequestMutation();
 	const [removeFriend] = useRemoveFriendMutation();
 
-	const [newFriendName, setNewFriendName] = useState("");
 	const [addError, setAddError] = useState<string | null>(null);
 	const [filter, setFilter] = useState("");
 	const [pendingRemoval, setPendingRemoval] = useState<Friend | null>(null);
 
 	const friends = useMemo(() => data?.friends ?? [], [data]);
-	const incoming = data?.incoming ?? [];
-	const outgoing = data?.outgoing ?? [];
+	const incoming = useMemo(() => data?.incoming ?? [], [data]);
+	const outgoing = useMemo(() => data?.outgoing ?? [], [data]);
 
-	// Suggestions for "Add a friend": everyone you aren't already connected to
-	const suggestions = useMemo(() => {
-		const connected = new Set([
-			currentUser.displayName,
-			...friends.map((f) => f.displayName),
-			...(data?.incoming ?? []).map((r) => r.user.displayName),
-			...(data?.outgoing ?? []).map((r) => r.user.displayName)
-		]);
-		return allUsers.filter((user) => !connected.has(user.displayName));
-	}, [allUsers, friends, data, currentUser.displayName]);
+	// Who you're already connected to, so search results can show it
+	const connections = useMemo(() => {
+		const map: Record<string, ConnectionStatus> = {};
+		for (const f of friends) map[f.displayName] = "friend";
+		for (const r of incoming) map[r.user.displayName] = "incoming";
+		for (const r of outgoing) map[r.user.displayName] = "outgoing";
+		return map;
+	}, [friends, incoming, outgoing]);
 
 	const visibleFriends = friends.filter((friend) =>
 		friend.displayName.toLowerCase().includes(filter.trim().toLowerCase())
@@ -71,21 +66,20 @@ const FriendsPage = () => {
 		}
 	};
 
-	const handleAddFriend = async (e: FormEvent<HTMLFormElement>) => {
-		e.preventDefault();
-		const name = newFriendName.trim();
-		if (!name) return;
+	// Sends a request to a friend code, username, or display name
+	const handleAddFriend = async (identifier: string): Promise<boolean> => {
 		try {
-			const result = await sendRequest(name).unwrap();
-			setNewFriendName("");
+			const result = await sendRequest(identifier).unwrap();
 			setAddError(null);
 			toast.success(
 				result.status === "accepted"
 					? `You and ${result.user.displayName} are now friends`
 					: `Friend request sent to ${result.user.displayName}`
 			);
+			return true;
 		} catch (err) {
 			setAddError(getErrorMessage(err) ?? "Couldn't send the request. Please try again.");
+			return false;
 		}
 	};
 
@@ -126,40 +120,16 @@ const FriendsPage = () => {
 				<h2 id="add-friend-heading" className="panel-title">
 					Add a friend
 				</h2>
-				<Form onSubmit={handleAddFriend} className="add-friend-form" noValidate>
-					<Form.Control
-						type="text"
-						placeholder="Enter a display name"
-						aria-label="Display name"
-						list="friend-suggestions"
-						autoComplete="off"
-						value={newFriendName}
-						isInvalid={Boolean(addError)}
-						onChange={(e) => {
-							setNewFriendName(e.target.value);
-							setAddError(null);
-						}}
-					/>
-					<datalist id="friend-suggestions">
-						{suggestions.map((user) => (
-							<option key={user._id} value={user.displayName} />
-						))}
-					</datalist>
-					<Button type="submit" disabled={isSending || newFriendName.trim() === ""}>
-						{isSending ? (
-							<Spinner size="sm" className="me-2" aria-hidden="true" />
-						) : (
-							<FaUserPlus className="me-2" />
-						)}
-						Send request
-					</Button>
-				</Form>
-				{addError && (
-					<div className="add-friend-error" role="alert">
-						{addError}
-					</div>
-				)}
+				<AddFriendBox
+					connections={connections}
+					onSubmit={handleAddFriend}
+					isSending={isSending}
+					error={addError}
+					onChange={() => setAddError(null)}
+				/>
 			</section>
+
+			<FriendCodeCard />
 
 			{(incoming.length > 0 || outgoing.length > 0) && (
 				<section className="panel" aria-labelledby="requests-heading">

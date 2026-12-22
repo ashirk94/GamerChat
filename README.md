@@ -16,6 +16,7 @@ Created by Alan Shirk and Joseph Gafron.
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
 - **Password reset:** "Forgot password?" emails a single-use link that expires after an hour. Resetting signs you out everywhere.
+- **Usernames and friend codes:** every account has a unique `@username` and a shareable friend code (like `KQ7M-4TXA`) that you can copy or reset. Add friends by typing: matching profiles pop up as you type, or paste a code, username, or display name and send.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
 - **Forum:** a place to find people to play with and talk about games. Post in Looking for Group, Game Talk, or General, tag posts with a game, a skill level, and the types of games involved, and filter or search by any of them. The Players tab groups everyone under their skill level and can be filtered by the kinds of games they play. Reply to threads and delete your own posts and replies.
 - **Direct messages:** chat with your friends; messages arrive live without refreshing. You can only message friends, though old conversations stay readable after unfriending.
@@ -46,7 +47,7 @@ Log in with password `password123` as any of these demo users:
 | Priya Patel  | `priya@demo.test` | "Private" profile; friends with Mateo; sent Kwame a friend request |
 | Kwame Mensah | `kwame@demo.test` | Friends with Aisha; not in "Raid Night" yet |
 
-Aisha can message Mateo and Kwame but not Priya, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
+Each demo user has a username and friend code, printed when the server starts, so you can try adding friends by code. Aisha can message Mateo and Kwame but not Priya, since they aren't friends. Password reset emails aren't sent in demo mode; the reset link is printed in the server's console instead.
 
 Open two browser profiles (or a normal and a private window) and log in as different users to see messages arrive live. Demo data resets every time the server restarts, and demo mode refuses to run with `NODE_ENV=production`. Use `npm run server:demo` to start only the server.
 

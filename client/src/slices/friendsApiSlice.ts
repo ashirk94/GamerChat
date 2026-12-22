@@ -17,11 +17,12 @@ export const friendsApiSlice = apiSlice.injectEndpoints({
 			query: () => FRIENDS_URL,
 			providesTags: ["Friends"]
 		}),
+		// `identifier` is a friend code, a username, or a display name
 		sendFriendRequest: builder.mutation<SendFriendRequestResponse, string>({
-			query: (displayName) => ({
+			query: (identifier) => ({
 				url: `${FRIENDS_URL}/requests`,
 				method: "POST",
-				body: { displayName }
+				body: { identifier }
 			}),
 			invalidatesTags: ["Friends"]
 		}),

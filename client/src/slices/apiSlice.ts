@@ -30,6 +30,6 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 
 export const apiSlice = createApi({
 	baseQuery,
-	tagTypes: ["Friends", "Groups", "Forum"],
+	tagTypes: ["Friends", "Groups", "Forum", "Me"],
 	endpoints: () => ({})
 });
