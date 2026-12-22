@@ -3,6 +3,9 @@ import { Server as SocketIoServer } from "socket.io";
 import Group from "./models/GroupModel.js";
 import { getUserFromToken } from "./middleware/authMiddleware.js";
 import { groupRoom, userRoom } from "./realtime.js";
+import { announcePresence, connected, disconnected, onlineFriends } from "./presence.js";
+import { findUserByDisplayName } from "./models/UserModel.js";
+import { areFriends } from "./utils/friends.js";
 import type {
 	ClientToServerEvents,
 	ServerToClientEvents,
@@ -75,6 +78,47 @@ export function attachSocketServer(
 		// plus a room per group the user belongs to. Rooms for groups created or
 		// joined later are added by the REST controllers (see realtime.ts).
 		socket.join([userRoom(userId), ...groupIds.map(groupRoom)]);
+
+		// Presence: tell friends when this user's first tab connects (and last one
+		// closes), and tell this socket which friends are already online
+		if (connected(userId)) void announcePresence(io, userId, true).catch(() => {});
+		const sendSnapshot = () =>
+			onlineFriends(userId)
+				.then((ids) => socket.emit("presence-snapshot", ids))
+				.catch(() => {});
+		void sendSnapshot();
+		socket.on("presence-request", () => void sendSnapshot());
+
+		// Typing indicators are ephemeral and untrusted: validate the shape, relay
+		// only to real friends or fellow group members, and drop bursts
+		let lastTyping = 0;
+		socket.on("typing", async (payload) => {
+			const now = Date.now();
+			if (now - lastTyping < 300) return;
+			lastTyping = now;
+			try {
+				const input = payload as { conversation?: unknown; typing?: unknown } | null;
+				const conversation = input?.conversation as { type?: unknown; displayName?: unknown; groupId?: unknown } | undefined;
+				if (typeof input?.typing !== "boolean" || !conversation) return;
+				const event = { userId, displayName: socket.data.displayName, typing: input.typing };
+
+				if (conversation.type === "group" && typeof conversation.groupId === "string") {
+					// Group membership was read when the socket connected and is kept current by joinGroupRoom/leaveGroupRoom
+					if (!socket.rooms.has(groupRoom(conversation.groupId))) return;
+					socket.to(groupRoom(conversation.groupId)).emit("typing", { ...event, groupId: conversation.groupId });
+				} else if (conversation.type === "direct" && typeof conversation.displayName === "string") {
+					const other = await findUserByDisplayName(conversation.displayName, "_id");
+					if (!other || !(await areFriends(userId, other._id))) return;
+					io.to(userRoom(other._id)).emit("typing", event);
+				}
+			} catch {
+				// A bad signal is simply ignored
+			}
+		});
+
+		socket.on("disconnect", () => {
+			if (disconnected(userId)) void announcePresence(io, userId, false).catch(() => {});
+		});
 	});
 
 	return io;

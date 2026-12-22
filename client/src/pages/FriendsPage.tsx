@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import AddFriendBox, { type ConnectionStatus } from "../components/AddFriendBox";
 import Avatar from "../components/Avatar";
 import FriendCodeCard from "../components/FriendCodeCard";
+import { usePresence } from "../hooks/presenceContext";
 import Loader from "../components/Loader";
 import {
 	useAcceptFriendRequestMutation,
@@ -28,6 +29,7 @@ function friendsSinceLabel(date?: string): string {
 
 const FriendsPage = () => {
 	const navigate = useNavigate();
+	const { isOnline } = usePresence();
 
 	const { data, isLoading, error } = useGetFriendsQuery();
 	const [sendRequest, { isLoading: isSending }] = useSendFriendRequestMutation();
@@ -227,7 +229,7 @@ const FriendsPage = () => {
 					<ul className="friend-grid">
 						{visibleFriends.map((friend) => (
 							<li key={friend._id} className="friend-card">
-								<Avatar name={friend.displayName} src={pictureUrl(friend.profilePicture)} size={48} />
+								<Avatar name={friend.displayName} src={pictureUrl(friend.profilePicture)} size={48} online={isOnline(friend._id)} />
 								<div className="person-info">
 									<Link to={`/u/${encodeURIComponent(friend.displayName)}`} className="person-name person-link">
 										{friend.displayName}

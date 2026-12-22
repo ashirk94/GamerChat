@@ -24,6 +24,7 @@ const mockDeleteGroup = jest.fn();
 jest.mock("../slices/messagesApiSlice", () => ({
 	useGetMessagesQuery: () => ({ data: undefined, refetch: mockRefetch }),
 	useSendMessageMutation: () => [mockSendMessage],
+	useToggleReactionMutation: () => [jest.fn()],
 	useDeleteMessagesMutation: () => [mockDeleteDirect]
 }));
 

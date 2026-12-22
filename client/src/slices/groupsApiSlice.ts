@@ -73,7 +73,7 @@ export const groupApiSlice = apiSlice.injectEndpoints({
 		}),
 		sendMessageToGroup: builder.mutation<
 			ChatMessage,
-			{ groupId: string; data: { message: string } }
+			{ groupId: string; data: { message: string; replyTo?: string } }
 		>({
 			query: ({ groupId, data }) => ({
 				url: `${GROUPS_URL}/${groupId}/message`,

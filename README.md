@@ -4,13 +4,9 @@ A real-time chat app for gamers: direct messages, group chats, and user profiles
 
 Created by Alan Shirk and Joseph Gafron.
 
-![Direct message conversation in GamerChat](docs/chat.png)
-
-![Friends page with a pending request](docs/friends.png)
+![Chat with an online friend, a reaction, and a reply](docs/chat.png)
 
 ![Forum threads filtered by category, skill level, and game type](docs/forum.png)
-
-![Forum players grouped by skill level](docs/players.png)
 
 ## Features
 
@@ -19,6 +15,7 @@ Created by Alan Shirk and Joseph Gafron.
 - **Usernames and friend codes:** every account has a unique `@username` and a shareable friend code (like `KQ7M-4TXA`) that you can copy or reset. Add friends by typing: matching profiles pop up as you type, or paste a code, username, or display name and send.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
 - **Forum:** a place to find people to play with and talk about games. Post in Looking for Group, Game Talk, or General, tag posts with a game, a skill level, and the types of games involved, and filter or search by any of them. The Players tab groups everyone under their skill level and can be filtered by the kinds of games they play. Reply to threads and delete your own posts and replies.
+- **Live extras:** friends show a green dot when they're online, "typing…" appears while someone writes to you, and you can react to messages with emoji and reply to a specific message (the quote shows above your reply).
 - **Direct messages:** chat with your friends; messages arrive live without refreshing. You can only message friends, though old conversations stay readable after unfriending.
 - **Group chats:** create a group with your friends and chat with everyone in it. The group page lists members; any member can add their friends, the owner can rename the group and remove members, and anyone can leave (ownership passes on, and the last member to leave deletes the group).
 - **Public profiles:** every user has a profile page at `/u/<name>` with friend actions. Your visibility setting decides who sees your full name, bio, and location: everyone (Public), friends (Friends Only), or nobody (Private). Email and phone are never shown.

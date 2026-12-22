@@ -1,8 +1,11 @@
 import asyncHandler from "express-async-handler";
 import type { Request } from "express";
-import Message from "../models/MessageModel.js";
+import Message, { REACTION_EMOJI } from "../models/MessageModel.js";
+import Group from "../models/GroupModel.js";
+import mongoose from "mongoose";
 import { findUserByDisplayName } from "../models/UserModel.js";
-import { emitDirectMessage } from "../realtime.js";
+import { emitDirectMessage, emitMessageUpdate, groupRoom, userRoom } from "../realtime.js";
+import { resolveReply } from "../utils/replies.js";
 import { areFriends } from "../utils/friends.js";
 import { requireString } from "../utils/validation.js";
 
@@ -13,6 +16,7 @@ import { requireString } from "../utils/validation.js";
 interface SaveMessageBody {
 	text?: unknown;
 	recipient?: unknown;
+	replyTo?: unknown;
 }
 
 interface ConversationBody {
@@ -40,12 +44,22 @@ const saveMessage = asyncHandler(
 			);
 		}
 
+		// A reply must quote a message from this same conversation
+		const reply = await resolveReply(res, req.body.replyTo, {
+			recipientGroup: { $exists: false },
+			$or: [
+				{ sender: sender.displayName, recipient: recipient.displayName },
+				{ sender: recipient.displayName, recipient: sender.displayName }
+			]
+		});
+
 		const message = new Message({
 			user: sender._id,
 			sender: sender.displayName,
 			recipient: recipient.displayName,
 			text,
-			seen: false
+			seen: false,
+			...reply
 		});
 		const savedMessage = await message.save();
 
@@ -122,7 +136,62 @@ const deleteMessages = asyncHandler(
 	}
 );
 
+// PUT /api/messages/:messageId/reactions { emoji }: adds your reaction, or
+// removes it if you already reacted with that emoji
+const toggleReaction = asyncHandler(
+	async (req: Request<{ messageId: string }, unknown, { emoji?: unknown }>, res) => {
+		const me = req.user!;
+		const { messageId } = req.params;
+		if (!mongoose.isValidObjectId(messageId)) {
+			res.status(400);
+			throw new Error("messageId must be a valid id");
+		}
+		const emoji = requireString(res, req.body.emoji, "emoji");
+		if (!(REACTION_EMOJI as readonly string[]).includes(emoji)) {
+			res.status(400);
+			throw new Error("That emoji isn't available");
+		}
+
+		const message = await Message.findById(messageId);
+		if (!message || message.deletedBy.includes(me.displayName)) {
+			res.status(404);
+			throw new Error("Message not found");
+		}
+
+		// Only people in the conversation may react, and the update goes only to them
+		let rooms: string[];
+		if (message.recipientGroup) {
+			const group = await Group.exists({ _id: message.recipientGroup, users: me._id });
+			if (!group) {
+				res.status(404);
+				throw new Error("Message not found");
+			}
+			rooms = [groupRoom(message.recipientGroup)];
+		} else {
+			const isSender = message.sender === me.displayName;
+			if (!isSender && message.recipient !== me.displayName) {
+				res.status(404);
+				throw new Error("Message not found");
+			}
+			const other = await findUserByDisplayName(
+				(isSender ? message.recipient : message.sender) ?? "",
+				"_id"
+			);
+			rooms = [userRoom(me._id), ...(other ? [userRoom(other._id)] : [])];
+		}
+
+		const index = message.reactions.findIndex((r) => r.emoji === emoji && r.user.equals(me._id));
+		if (index >= 0) message.reactions.splice(index, 1);
+		else message.reactions.push({ emoji, user: me._id });
+		await message.save();
+
+		emitMessageUpdate(message, rooms);
+		res.json(message);
+	}
+);
+
 export {
+	toggleReaction,
 	saveMessage,
 	getMessages,
 	clearMessages,

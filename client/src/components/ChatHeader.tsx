@@ -20,6 +20,8 @@ interface ChatHeaderProps {
 	onBack: () => void;
 	onClearChat: () => void;
 	onDeleteChat: () => void;
+	/** For direct chats: whether the other person is online. */
+	online?: boolean;
 }
 
 const ChatHeader = ({
@@ -28,7 +30,8 @@ const ChatHeader = ({
 	conversationId,
 	onBack,
 	onClearChat,
-	onDeleteChat
+	onDeleteChat,
+	online
 }: ChatHeaderProps) => {
 	const name = recipientInfo?.displayName ?? "";
 	const isGroup = chatType === "group";
@@ -51,7 +54,7 @@ const ChatHeader = ({
 					<FaHashtag />
 				</span>
 			) : (
-				<Avatar name={name || "?"} src={recipientInfo?.profilePicture} size={40} />
+				<Avatar name={name || "?"} src={recipientInfo?.profilePicture} size={40} online={online} />
 			)}
 
 			<div className="min-w-0 flex-grow-1">
@@ -60,7 +63,7 @@ const ChatHeader = ({
 						{name}
 					</Link>
 				</h2>
-				<div className="chat-subtitle">{isGroup ? "Group chat" : "Direct message"}</div>
+				<div className="chat-subtitle">{isGroup ? "Group chat" : online ? "Online" : "Direct message"}</div>
 			</div>
 
 			<Dropdown align="end">

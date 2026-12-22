@@ -13,6 +13,8 @@ interface ChatSidebarProps {
 	onSelectGroup: (groupId: string) => void;
 	onNewChat: () => void;
 	onNewGroup: () => void;
+	/** Display names of friends who are online. */
+	onlineNames?: Set<string>;
 }
 
 // Conversation list: the signed-in user, then direct messages and groups
@@ -26,7 +28,8 @@ const ChatSidebar = ({
 	onSelectDirect,
 	onSelectGroup,
 	onNewChat,
-	onNewGroup
+	onNewGroup,
+	onlineNames
 }: ChatSidebarProps) => {
 	const directChats = recipients.filter((name) => name && name.trim() !== "");
 	const groupChats = groups.filter(
@@ -68,8 +71,9 @@ const ChatSidebar = ({
 								className={`conversation ${active ? "active" : ""}`}
 								aria-current={active ? "true" : undefined}
 								onClick={() => onSelectDirect(name)}>
-								<Avatar name={name} size={36} />
+								<Avatar name={name} size={36} online={onlineNames?.has(name)} />
 								<span className="conversation-name">{name}</span>
+								{onlineNames?.has(name) && <span className="visually-hidden">(online)</span>}
 							</button>
 						);
 					})}

@@ -12,6 +12,31 @@ export interface MessagePayload {
 	seen?: boolean;
 	timestamp: string;
 	createdAt?: string;
+	/** One entry per person per emoji. */
+	reactions?: { emoji: string; user: string }[];
+	/** The message this one replies to, with a snapshot of what it said. */
+	replyTo?: string;
+	replyPreview?: { sender: string; text: string };
+}
+
+/** Where someone is typing: a direct chat (identified by the other person's display name) or a group. */
+export type TypingConversation =
+	| { type: "direct"; displayName: string }
+	| { type: "group"; groupId: string };
+
+/** Sent to clients when a friend (or group member) starts or stops typing. */
+export interface TypingEvent {
+	userId: string;
+	displayName: string;
+	/** For direct chats, `displayName` is the typer; for groups, `groupId` says where. */
+	groupId?: string;
+	typing: boolean;
+}
+
+/** Sent to a user's friends when they connect or fully disconnect. */
+export interface PresenceEvent {
+	userId: string;
+	online: boolean;
 }
 
 /**
@@ -36,10 +61,22 @@ export interface ServerToClientEvents {
 	"group-message": (msg: MessagePayload) => void;
 	"friends-updated": (event: FriendsEvent) => void;
 	"groups-updated": (event: GroupsEvent) => void;
+	/** The message's reactions changed. */
+	"message-updated": (msg: MessagePayload) => void;
+	"typing": (event: TypingEvent) => void;
+	/** Which of your friends are online, sent on connect and when asked. */
+	"presence-snapshot": (onlineUserIds: string[]) => void;
+	"presence-updated": (event: PresenceEvent) => void;
 }
 
-// Clients emit nothing: there is no client -> server event to spoof or abuse.
-export type ClientToServerEvents = Record<string, never>;
+// Messages are always sent through the REST API. The only things clients emit are
+// ephemeral signals, and the server validates each one: "typing" is only relayed to
+// real friends or fellow group members, and "presence-request" only reads your own friends.
+// Payloads are `unknown` on purpose: they come from the network.
+export interface ClientToServerEvents {
+	typing: (payload: unknown) => void;
+	"presence-request": () => void;
+}
 
 /** Identity attached to each socket by the authentication middleware. */
 export interface SocketData {

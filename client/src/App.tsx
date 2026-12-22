@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import Header from "./components/Header";
 import LiveNotifier from "./components/LiveNotifier";
+import PresenceProvider from "./components/PresenceProvider";
 import SocketProvider from "./components/SocketProvider";
 import { useAppSelector } from "./reduxStore";
 import { ToastContainer } from "react-toastify";
@@ -11,6 +12,7 @@ function App() {
 
 	return (
 		<SocketProvider>
+			<PresenceProvider>
 			<div className="app-shell">
 				<Header />
 				<ToastContainer position="bottom-right" theme="dark" autoClose={4000} />
@@ -19,6 +21,7 @@ function App() {
 					<Outlet />
 				</main>
 			</div>
+			</PresenceProvider>
 		</SocketProvider>
 	);
 }

@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import Group, { type GroupDocument } from "../models/GroupModel.js";
 import User, { type IUser } from "../models/UserModel.js";
 import Message from "../models/MessageModel.js";
+import { resolveReply } from "../utils/replies.js";
 import {
 	emitGroupMessage,
 	emitGroupsUpdate,
@@ -35,6 +36,7 @@ interface RenameGroupBody {
 
 interface SendGroupMessageBody {
 	message?: unknown;
+	replyTo?: unknown;
 }
 
 type PublicFields = Pick<IUser, "displayName" | "profilePicture"> & { _id: Types.ObjectId };
@@ -291,13 +293,16 @@ const sendMessageToGroup = asyncHandler(
 		const group = await findGroupForMember(req, res, req.params.groupId);
 		const text = requireString(res, req.body.message, "message");
 
+		const reply = await resolveReply(res, req.body.replyTo, { recipientGroup: group._id.toString() });
+
 		// Sender identity comes from the authenticated user, never the request body
 		const newMessage = new Message({
 			user: req.user!._id,
 			text,
 			sender: req.user!.displayName,
 			recipientGroup: group._id.toString(),
-			seen: false
+			seen: false,
+			...reply
 		});
 
 		await newMessage.save();

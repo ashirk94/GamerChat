@@ -12,7 +12,8 @@ import {
 import {
     useDeleteMessagesMutation,
     useGetMessagesQuery,
-    useSendMessageMutation
+    useSendMessageMutation,
+    useToggleReactionMutation
 } from "../slices/messagesApiSlice";
 import { useGetFriendsQuery } from "../slices/friendsApiSlice";
 
@@ -23,6 +24,8 @@ import MessageComposer from "../components/MessageComposer";
 import NewChatModal from "../components/NewChatModal";
 import NewGroupModal from "../components/NewGroupModal";
 import { useSocketEvent } from "../hooks/useSocket";
+import { usePresence } from "../hooks/presenceContext";
+import { typingKey, typingText, useTypers, useTypingSignal } from "../hooks/useTyping";
 import { getErrorMessage } from "../utils/errorMessage";
 import type {
     ChatMessage,
@@ -52,6 +55,7 @@ const ChatPage = () => {
     const [groups, setGroups] = useState<Group[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
+    const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
     const [showNewRecipientModal, setShowNewRecipientModal] = useState(false);
     const [showNewGroupModal, setShowNewGroupModal] = useState(false);
     
@@ -79,6 +83,7 @@ const ChatPage = () => {
     const [sendMessageToGroup] = useSendMessageToGroupMutation();
     const { data: messageData, refetch: refetchMessages } = useGetMessagesQuery(currentUser.displayName);
     const [sendMessage] = useSendMessageMutation();
+    const [toggleReaction] = useToggleReactionMutation();
     const [deleteDirectHistory] = useDeleteMessagesMutation();
     const [deleteGroupHistory] = useDeleteGroupHistoryMutation();
 
@@ -106,7 +111,12 @@ const ChatPage = () => {
         }
     };
 
+    // A message's reactions changed (someone reacted, or you did in another tab)
+    const handleMessageUpdated = (updated: ChatMessage) =>
+        setMessages((prev) => prev.map((m) => (m._id === updated._id ? { ...m, reactions: updated.reactions } : m)));
+
     useSocketEvent("chat-message", handleChatMessage);
+    useSocketEvent("message-updated", handleMessageUpdated);
     useSocketEvent("group-message", handleGroupMessage);
     useSocketEvent("groups-updated", (event) => {
         if (
@@ -145,6 +155,34 @@ const ChatPage = () => {
         }
         navigate(location.pathname, { replace: true, state: null });
     }, [location.state, location.pathname, navigate]);
+
+    // Presence, typing indicators, and replies
+    const { isOnline } = usePresence();
+    const onlineNames = new Set(friends.filter((f) => isOnline(f._id)).map((f) => f.displayName));
+    const typers = useTypers();
+    const conversation =
+        selectedRecipient && chatType === "group"
+            ? ({ type: "group", groupId: selectedRecipient } as const)
+            : selectedRecipient && chatType === "direct"
+              ? ({ type: "direct", displayName: selectedRecipient } as const)
+              : null;
+    const { typed, stop: stopTyping } = useTypingSignal(conversation);
+    const typingNow = conversation
+        ? typingText(typers[typingKey(conversation)]?.filter((name) => name !== currentUser.displayName))
+        : "";
+
+    // A reply belongs to one conversation
+    useEffect(() => setReplyingTo(null), [selectedRecipient, chatType]);
+
+    const handleReact = async (msg: ChatMessage, emoji: string) => {
+        if (!msg._id) return;
+        try {
+            const updated = await toggleReaction({ messageId: msg._id, emoji }).unwrap();
+            handleMessageUpdated(updated);
+        } catch (err) {
+            setError(getErrorMessage(err) ?? "Couldn't add your reaction. Please try again.");
+        }
+    };
 
     useEffect(() => {
         if (groupData) {
@@ -280,7 +318,11 @@ const ChatPage = () => {
     };
 
     // Event handlers
-    const handleChange = (e: ChangeEvent<HTMLInputElement>) => setMessage(e.target.value);
+    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+        setMessage(e.target.value);
+        if (e.target.value.trim() === "") stopTyping();
+        else typed();
+    };
 
     const openChat = (type: ChatType, id: string) => {
         if (type === chatType && id === selectedRecipient) return;
@@ -339,17 +381,20 @@ const ChatPage = () => {
         }
 
         setSending(true);
+        stopTyping();
+        const replyTo = replyingTo?._id;
         try {
             const saved =
                 chatType === "group"
                     ? await sendMessageToGroup({
                           groupId: selectedRecipient,
-                          data: { message }
+                          data: { message, replyTo }
                       }).unwrap()
-                    : await sendMessage({ text: message, recipient: selectedRecipient }).unwrap();
+                    : await sendMessage({ text: message, recipient: selectedRecipient, replyTo }).unwrap();
 
             setMessages((prevMessages) => appendUnique(prevMessages, saved));
             setMessage("");
+            setReplyingTo(null);
             setError(null);
 
             if (chatType === "direct") {
@@ -412,6 +457,7 @@ const ChatPage = () => {
                 onSelectGroup={(groupId) => openChat("group", groupId)}
                 onNewChat={() => setShowNewRecipientModal(true)}
                 onNewGroup={() => setShowNewGroupModal(true)}
+                onlineNames={onlineNames}
             />
 
             <section className="chat-main" aria-label="Conversation">
@@ -434,6 +480,7 @@ const ChatPage = () => {
                             onBack={closeChat}
                             onClearChat={handleClearChat}
                             onDeleteChat={handleDeleteChat}
+                            online={chatType === "direct" && onlineNames.has(selectedRecipient)}
                         />
 
                         <MessageList
@@ -441,6 +488,8 @@ const ChatPage = () => {
                             userInfo={currentUser}
                             messagesEndRef={messagesEndRef}
                             showSenders={chatType === "group"}
+                            onReact={handleReact}
+                            onReply={setReplyingTo}
                         />
 
 {chatType === "direct" && friendsData && !isFriend(selectedRecipient) ? (
@@ -463,6 +512,9 @@ const ChatPage = () => {
                             sending={sending}
                             onChange={handleChange}
                             onSubmit={handleSubmit}
+                            replyingTo={replyingTo && { sender: replyingTo.sender ?? "", text: replyingTo.text.slice(0, 140) }}
+                            onCancelReply={() => setReplyingTo(null)}
+                            typingText={typingNow}
                         />
                         )}
                     </>

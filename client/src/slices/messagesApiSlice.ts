@@ -11,6 +11,7 @@ export interface ConversationRequest {
 export interface SendMessageRequest {
 	text: string;
 	recipient: string;
+	replyTo?: string;
 }
 
 export const messageApiSlice = apiSlice.injectEndpoints({
@@ -26,6 +27,14 @@ export const messageApiSlice = apiSlice.injectEndpoints({
 				url: MESSAGES_URL,
 				method: "POST",
 				body: data
+			})
+		}),
+		// Adds your reaction, or removes it if you already reacted with that emoji
+		toggleReaction: builder.mutation<ChatMessage, { messageId: string; emoji: string }>({
+			query: ({ messageId, emoji }) => ({
+				url: `${MESSAGES_URL}/${messageId}/reactions`,
+				method: "PUT",
+				body: { emoji }
 			})
 		}),
 		markMessagesSeen: builder.mutation<{ message: string }, ConversationRequest>({
@@ -48,6 +57,7 @@ export const messageApiSlice = apiSlice.injectEndpoints({
 export const {
 	useGetMessagesQuery,
 	useSendMessageMutation,
+	useToggleReactionMutation,
 	useMarkMessagesSeenMutation,
 	useDeleteMessagesMutation
 } = messageApiSlice;
