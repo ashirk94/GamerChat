@@ -23,6 +23,7 @@ import type { UserProfile } from "../types";
 
 interface ProfileFormData {
 	displayName: string;
+	username: string;
 	fullName: string;
 	location: string;
 	bio: string;
@@ -52,6 +53,7 @@ const ProfilePage = () => {
 	const [editMode, setEditMode] = useState(false);
 	const [fullName, setFullName] = useState("");
 	const [displayName, setDisplayName] = useState("");
+	const [username, setUsername] = useState("");
 	const [email, setEmail] = useState("");
 	const [phone, setPhone] = useState("");
 	const [bio, setBio] = useState("");
@@ -95,6 +97,7 @@ const ProfilePage = () => {
 	const resetForm = (source: UserProfile) => {
 		setFullName(source.fullName || "");
 		setDisplayName(source.displayName || "");
+		setUsername(source.username || "");
 		setEmail(source.email || "");
 		setPhone(source.phone || "");
 		setBio(source.bio || "");
@@ -143,6 +146,7 @@ const ProfilePage = () => {
 		try {
 			const formData = new FormData();
 			formData.append("displayName", userData.displayName);
+			formData.append("username", userData.username);
 			formData.append("fullName", userData.fullName);
 			formData.append("location", userData.location);
 			formData.append("bio", userData.bio);
@@ -171,6 +175,7 @@ const ProfilePage = () => {
 
 		const userData: ProfileFormData = {
 			displayName,
+			username,
 			fullName,
 			location,
 			bio,
@@ -216,7 +221,10 @@ const ProfilePage = () => {
 						{!profilePicturePreview && <span className="visually-hidden">No profile picture</span>}
 						<div className="min-w-0">
 							<h1 className="profile-name text-truncate">{displayName}</h1>
-							<div className="profile-email">{email}</div>
+							<div className="profile-email">
+								{username && <span className="me-2">@{username}</span>}
+								{email}
+							</div>
 						</div>
 						{!editMode && (
 							<div className="profile-actions">
@@ -258,6 +266,18 @@ const ProfilePage = () => {
 											placeholder="Enter display name"
 											value={displayName}
 											onChange={(e) => setDisplayName(e.target.value)}
+										/>
+									</Form.Group>
+								</Col>
+								<Col md={6}>
+									<Form.Group controlId="username">
+										<Form.Label>Username</Form.Label>
+										<Form.Control
+											type="text"
+											placeholder="3-20 letters, numbers, or underscores"
+											maxLength={21}
+											value={username}
+											onChange={(e) => setUsername(e.target.value)}
 										/>
 									</Form.Group>
 								</Col>

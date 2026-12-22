@@ -42,11 +42,12 @@ await seedDemoData();
 
 console.log(`
 [demo] Seeded demo data. Open http://localhost:3000 and log in with password "${DEMO_PASSWORD}":
-${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email}`).join("\n")}
+${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email.padEnd(17)} @${u.username.padEnd(9)} friend code ${u.friendCode}`).join("\n")}
 
 [demo] Things to try:
          - Aisha and Mateo share the group "${DEMO_GROUP.name}" (Aisha owns it); Mei is not a member
          - Aisha has a friend request from Mei; Kwame has one from Priya
+         - add a friend by display name, @username, or friend code, e.g. Mei could add Kwame with KW8M-3EVC
          - you can only message friends: Aisha can message Mateo and Kwame, but not Priya
          - Mei's profile is "Friends Only" and Priya's is "Private"
          - "Forgot password?" prints the reset link here, since no email server is set up

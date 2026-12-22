@@ -2,7 +2,8 @@ import asyncHandler from "express-async-handler";
 import mongoose, { type Types } from "mongoose";
 import type { Request, Response } from "express";
 import Friendship, { pairKeyFor } from "../models/FriendshipModel.js";
-import { findUserByDisplayName, type IUser } from "../models/UserModel.js";
+import User, { findUserByDisplayName, findUserByUsername, type IUser } from "../models/UserModel.js";
+import { isValidUsername, normalizeUsername, parseFriendCode } from "../utils/handles.js";
 import { emitFriendsUpdate } from "../realtime.js";
 import { isDuplicateKeyError, requireString } from "../utils/validation.js";
 import { publicUser } from "../utils/publicUser.js";
@@ -60,13 +61,32 @@ const getFriends = asyncHandler(async (req, res) => {
 	res.json({ friends, incoming, outgoing });
 });
 
-// POST /api/friends/requests { displayName }
-const sendFriendRequest = asyncHandler(
-	async (req: Request<object, unknown, { displayName?: unknown }>, res) => {
-		const me = req.user!;
-		const name = requireString(res, req.body.displayName, "displayName");
+/**
+ * Finds who a friend request is for. Accepts a friend code (AB3D-7KQ2), a
+ * username (with or without "@"), or a display name, tried in that order.
+ */
+async function findRequestTarget(identifier: string) {
+	const text = identifier.trim();
+	const code = parseFriendCode(text);
+	if (code) {
+		const byCode = await User.findOne({ friendCode: code }, "displayName");
+		if (byCode) return byCode;
+	}
+	const username = normalizeUsername(text);
+	if (isValidUsername(username)) {
+		const byUsername = await findUserByUsername(username, "displayName");
+		if (byUsername) return byUsername;
+	}
+	return findUserByDisplayName(text, "displayName");
+}
 
-		const target = await findUserByDisplayName(name.trim(), "displayName");
+// POST /api/friends/requests { identifier } (a friend code, username, or display name)
+const sendFriendRequest = asyncHandler(
+	async (req: Request<object, unknown, { identifier?: unknown; displayName?: unknown }>, res) => {
+		const me = req.user!;
+		const name = requireString(res, req.body.identifier ?? req.body.displayName, "identifier");
+
+		const target = await findRequestTarget(name);
 		if (!target) notFound(res, "User not found");
 		if (target._id.equals(me._id)) {
 			res.status(400);

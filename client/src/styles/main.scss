@@ -1716,3 +1716,113 @@ body {
 		margin-top: 0;
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Add a friend: typeahead and friend code
+// ---------------------------------------------------------------------------
+.typeahead {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+
+.typeahead-list {
+	position: absolute;
+	top: calc(100% + 0.375rem);
+	left: 0;
+	right: 0;
+	z-index: 20;
+	margin: 0;
+	padding: 0.375rem;
+	list-style: none;
+	background: $gc-surface-2;
+	border: 1px solid $gc-border;
+	border-radius: $border-radius-lg;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.typeahead-option {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 0.625rem;
+	border-radius: $border-radius;
+	cursor: pointer;
+
+	&.active {
+		background: $gc-surface-3;
+	}
+
+	&.disabled {
+		cursor: default;
+		opacity: 0.6;
+	}
+}
+
+.typeahead-name {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.typeahead-handle {
+	color: $gc-muted;
+	font-size: 0.8125rem;
+}
+
+.typeahead-status {
+	font-size: 0.75rem;
+	font-weight: 700;
+	color: $gc-muted;
+
+	.typeahead-option:not(.disabled) & {
+		color: $gc-accent;
+	}
+}
+
+.typeahead-empty {
+	padding: 0.75rem;
+	color: $gc-muted;
+	font-size: 0.875rem;
+}
+
+.friend-code-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.friend-code {
+	padding: 0.375rem 0.875rem;
+	background: $gc-surface-2;
+	border: 1px dashed #39415a;
+	border-radius: $border-radius;
+	color: #ffb599;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+}
+
+.friend-code-hint {
+	margin: 0.75rem 0 0;
+	color: $gc-muted;
+	font-size: 0.875rem;
+}
+
+.inline-copy {
+	padding: 0;
+	background: none;
+	border: 0;
+	color: $link-color-dark;
+	font-weight: 600;
+
+	&:hover {
+		color: $link-hover-color-dark;
+	}
+}

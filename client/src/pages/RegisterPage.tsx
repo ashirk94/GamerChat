@@ -14,6 +14,7 @@ function RegisterPage() {
 	const [password, setPassword] = useState("");
 	const [confirmPassword, setConfirmPassword] = useState("");
 	const [displayName, setDisplayName] = useState("");
+	const [username, setUsername] = useState("");
 
 	const navigate = useNavigate();
 	const dispatch = useAppDispatch();
@@ -41,6 +42,7 @@ function RegisterPage() {
 		try {
 			const res = await register({
 				displayName,
+				username: username.trim() || undefined,
 				email,
 				password
 			}).unwrap();
@@ -74,6 +76,20 @@ function RegisterPage() {
 						value={displayName}
 						onChange={(e) => setDisplayName(e.target.value)}
 					/>
+				</Form.Group>
+				<Form.Group className="mb-3" controlId="username">
+					<Form.Label>Username (optional)</Form.Label>
+					<Form.Control
+						type="text"
+						placeholder="e.g. night_owl"
+						autoComplete="off"
+						maxLength={20}
+						value={username}
+						onChange={(e) => setUsername(e.target.value)}
+					/>
+					<Form.Text className="form-help">
+						Friends can find you with it. Leave it blank and we&apos;ll make one from your display name.
+					</Form.Text>
 				</Form.Group>
 				<Form.Group className="mb-3" controlId="email">
 					<Form.Label>Email Address</Form.Label>

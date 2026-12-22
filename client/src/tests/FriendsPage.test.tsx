@@ -22,15 +22,17 @@ jest.mock("../slices/friendsApiSlice", () => ({
 	useRemoveFriendMutation: () => [mockRemove]
 }));
 
-const mockAllUsers = [
-	{ _id: "a", displayName: "alice" },
-	{ _id: "b", displayName: "bob" },
-	{ _id: "c", displayName: "carol" },
-	{ _id: "d", displayName: "dave" },
-	{ _id: "e", displayName: "erin" }
-];
+const mockSearch = jest.fn();
+let mockSearchResults: { _id: string; displayName: string; username: string | null }[] = [];
 jest.mock("../slices/usersApiSlice", () => ({
-	useGetAllUsersQuery: () => ({ data: mockAllUsers })
+	useSearchUsersQuery: (q: string, options?: { skip?: boolean }) => {
+		mockSearch(q, options);
+		return { data: options?.skip ? undefined : mockSearchResults, isFetching: false };
+	},
+	useGetUserProfileQuery: () => ({
+		data: { _id: "a", email: "alice@demo.test", displayName: "alice", username: "alice", friendCode: "AB3D-7KQ2" }
+	}),
+	useResetFriendCodeMutation: () => [jest.fn(), { isLoading: false }]
 }));
 
 const mockNavigate = jest.fn();
@@ -46,6 +48,7 @@ const fail = (message: string) => ({ unwrap: () => Promise.reject({ data: { mess
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockSearchResults = [];
 	mockFriendsData = {
 		friends: [{ _id: "b", displayName: "bob", friendsSince: "2026-11-15T12:00:00.000Z" }],
 		incoming: [{ requestId: "r1", user: { _id: "c", displayName: "carol" } }],
@@ -74,12 +77,57 @@ describe("FriendsPage", () => {
 		expect(within(rowFor("dave")).getByText("Request sent")).toBeInTheDocument();
 	});
 
-	test("suggests only people you aren't already connected to", async () => {
+	test("shows your friend code", async () => {
 		await renderFriends();
-		const options = [...document.querySelectorAll("#friend-suggestions option")].map(
-			(o) => (o as HTMLOptionElement).value
-		);
-		expect(options).toEqual(["erin"]);
+		expect(screen.getByText("AB3D-7KQ2")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "@alice" })).toBeInTheDocument();
+	});
+
+	test("matching profiles pop up as you type, marking people you're already connected to", async () => {
+		mockSearchResults = [
+			{ _id: "e", displayName: "erin", username: "erin_plays" },
+			{ _id: "b", displayName: "bob", username: "bob" }
+		];
+		await renderFriends();
+
+		fireEvent.change(screen.getByRole("combobox"), { target: { value: "@e" } });
+		const list = await screen.findByRole("listbox", { name: "Matching people" });
+		await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("e", { skip: false }));
+
+		const [erin, bob] = within(list).getAllByRole("option");
+		expect(erin).toHaveTextContent("erin@erin_playsAdd");
+		expect(bob).toHaveTextContent("Friends");
+		expect(bob).toHaveAttribute("aria-disabled", "true");
+	});
+
+	test("picking a result sends a request to their username", async () => {
+		mockSearchResults = [{ _id: "e", displayName: "erin", username: "erin_plays" }];
+		mockSend.mockReturnValue(ok({ status: "pending", user: { _id: "e", displayName: "erin" } }));
+		await renderFriends();
+
+		fireEvent.change(screen.getByRole("combobox"), { target: { value: "er" } });
+		fireEvent.click(await screen.findByRole("option", { name: /erin/ }));
+
+		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("erin_plays"));
+		expect(toast.success).toHaveBeenCalledWith("Friend request sent to erin");
+	});
+
+	test("arrow keys and Enter choose a result", async () => {
+		mockSearchResults = [
+			{ _id: "e", displayName: "erin", username: "erin" },
+			{ _id: "f", displayName: "eve", username: "eve" }
+		];
+		mockSend.mockReturnValue(ok({ status: "pending", user: { _id: "f", displayName: "eve" } }));
+		await renderFriends();
+
+		const input = screen.getByRole("combobox");
+		fireEvent.change(input, { target: { value: "e" } });
+		await screen.findByRole("listbox");
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		fireEvent.keyDown(input, { key: "ArrowDown" });
+		fireEvent.submit(input.closest("form")!);
+
+		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("eve"));
 	});
 
 	test("accepting, declining, and cancelling call the right endpoints", async () => {
@@ -99,15 +147,15 @@ describe("FriendsPage", () => {
 		await waitFor(() => expect(mockCancel).toHaveBeenCalledWith("r2"));
 	});
 
-	test("sending a request clears the field and confirms", async () => {
+	test("entering a friend code and sending clears the field and confirms", async () => {
 		mockSend.mockReturnValue(ok({ status: "pending", user: { _id: "e", displayName: "erin" } }));
 		await renderFriends();
 
-		const input = screen.getByRole("combobox", { name: "Display name" });
-		fireEvent.change(input, { target: { value: "  erin " } });
+		const input = screen.getByRole("combobox");
+		fireEvent.change(input, { target: { value: "  KW8M-3EVC " } });
 		fireEvent.click(screen.getByRole("button", { name: /send request/i }));
 
-		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("erin"));
+		await waitFor(() => expect(mockSend).toHaveBeenCalledWith("KW8M-3EVC"));
 		expect(toast.success).toHaveBeenCalledWith("Friend request sent to erin");
 		expect(input).toHaveValue("");
 	});
@@ -116,7 +164,7 @@ describe("FriendsPage", () => {
 		mockSend.mockReturnValue(fail("User not found"));
 		await renderFriends();
 
-		const input = screen.getByRole("combobox", { name: "Display name" });
+		const input = screen.getByRole("combobox");
 		fireEvent.change(input, { target: { value: "nobody" } });
 		fireEvent.click(screen.getByRole("button", { name: /send request/i }));
 

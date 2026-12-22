@@ -15,6 +15,8 @@ export const DEMO_USERS = [
 	{
 		_id: new ObjectId("000000000000000000000a11"),
 		displayName: "Aisha",
+		username: "aisha",
+		friendCode: "KQ7M-4TXA",
 		skillLevel: "Advanced",
 		genres: ["MMO", "RPG"],
 		email: "aisha@demo.test",
@@ -26,6 +28,8 @@ export const DEMO_USERS = [
 	{
 		_id: new ObjectId("000000000000000000000b0b"),
 		displayName: "Mateo",
+		username: "mateo",
+		friendCode: "MT3R-9WBE",
 		skillLevel: "Competitive",
 		genres: ["Shooter", "MOBA", "Battle Royale"],
 		email: "mateo@demo.test",
@@ -37,6 +41,8 @@ export const DEMO_USERS = [
 	{
 		_id: new ObjectId("000000000000000000000ca1"),
 		displayName: "Mei",
+		username: "mei_chen",
+		friendCode: "MEK5-2QZR",
 		skillLevel: "Intermediate",
 		genres: ["Strategy", "Puzzle & Party"],
 		email: "mei@demo.test",
@@ -48,6 +54,8 @@ export const DEMO_USERS = [
 	{
 		_id: new ObjectId("000000000000000000000d01"),
 		displayName: "Priya",
+		username: "priya",
+		friendCode: "PR4Y-7NHD",
 		skillLevel: "Competitive",
 		genres: ["Shooter"],
 		email: "priya@demo.test",
@@ -59,6 +67,8 @@ export const DEMO_USERS = [
 	{
 		_id: new ObjectId("000000000000000000000e01"),
 		displayName: "Kwame",
+		username: "kwame",
+		friendCode: "KW8M-3EVC",
 		skillLevel: "Casual",
 		genres: ["Fighting", "RPG"],
 		email: "kwame@demo.test",
