@@ -1,7 +1,8 @@
 {
 	"name": "server",
 	"version": "1.0.0",
-	"description": "",
+	"private": true,
+	"description": "GamerChat API: Express, Socket.IO and MongoDB (Mongoose) server.",
 	"main": "dist/server.js",
 	"type": "module",
 	"keywords": [],

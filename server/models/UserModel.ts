@@ -5,6 +5,7 @@ import mongoose, {
 	type Types
 } from "mongoose";
 import bcrypt from "bcryptjs";
+import { GENRES, SKILL_LEVELS } from "../utils/gamerTags.js";
 
 export interface IUser {
 	email: string;
@@ -23,6 +24,10 @@ export interface IUser {
 	bio?: string;
 	location?: string;
 	visibility: string;
+	/** Self-described skill level, used to group players in the forum. */
+	skillLevel?: string;
+	/** Kinds of games the user plays, used to group players in the forum. */
+	genres: string[];
 	groups: Types.ObjectId[];
 	/** SHA-256 of the current password reset token (the token itself is only emailed). */
 	passwordResetTokenHash?: string;
@@ -62,6 +67,8 @@ const UserSchema = new Schema<IUser, UserModelType, IUserMethods>(
 			type: String,
 			default: "Public"
 		},
+		skillLevel: { type: String, enum: SKILL_LEVELS },
+		genres: { type: [{ type: String, enum: GENRES }], default: [] },
 		groups: [
 			{
 				type: Schema.Types.ObjectId,

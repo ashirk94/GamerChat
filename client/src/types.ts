@@ -29,6 +29,8 @@ export interface UserProfile {
 	bio?: string;
 	location?: string;
 	phone?: string;
+	skillLevel?: string;
+	genres?: string[];
 	profilePicture: ProfilePicture | null;
 }
 
@@ -102,6 +104,8 @@ export interface PublicProfile extends UserSummary {
 	requestId?: string;
 	/** Null when their visibility setting hides these from you. */
 	details: { fullName: string; bio: string; location: string } | null;
+	/** Skill level and the kinds of games they play; null for private profiles. */
+	gamerTags?: { skillLevel: string | null; genres: string[] } | null;
 }
 
 /** GET /api/groups/:id */
@@ -128,3 +132,70 @@ export interface ServerToClientEvents {
 
 // The socket is receive-only; messages are sent through the REST API
 export type ClientToServerEvents = Record<string, never>;
+
+// --- Forum -------------------------------------------------------------------
+
+export type ForumCategory = "looking-for-group" | "game-talk" | "general";
+
+export interface ForumPostSummary {
+	_id: string;
+	author: UserSummary;
+	title: string;
+	/** Only included when reading a single post. */
+	body?: string;
+	category: ForumCategory;
+	game: string;
+	genres: string[];
+	skillLevel: string; // a skill level, or "Any"
+	replyCount: number;
+	lastActivityAt: string;
+	createdAt?: string;
+}
+
+export interface ForumPostsResponse {
+	posts: ForumPostSummary[];
+	total: number;
+	page: number;
+	pages: number;
+}
+
+export interface ForumReply {
+	_id: string;
+	author: UserSummary;
+	body: string;
+	createdAt: string;
+}
+
+export interface ForumThread {
+	post: ForumPostSummary;
+	replies: ForumReply[];
+}
+
+export interface ForumPostFilters {
+	category?: ForumCategory | "";
+	genre?: string;
+	skill?: string;
+	q?: string;
+	page?: number;
+}
+
+export interface NewForumPost {
+	title: string;
+	body: string;
+	category: ForumCategory;
+	game?: string;
+	genres: string[];
+	skillLevel: string;
+}
+
+/** A player listed in the forum's player directory. */
+export interface ForumPlayer extends UserSummary {
+	skillLevel: string | null;
+	genres: string[];
+}
+
+export interface PlayerFilters {
+	skill?: string;
+	genre?: string;
+	q?: string;
+}

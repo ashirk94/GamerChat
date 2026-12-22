@@ -8,6 +8,7 @@ import userRoutes from "./routes/UserRoutes.js";
 import messageRoutes from "./routes/MessageRoutes.js";
 import groupRoutes from "./routes/GroupRoutes.js";
 import friendRoutes from "./routes/FriendRoutes.js";
+import forumRoutes from "./routes/ForumRoutes.js";
 import { attachSocketServer, type ChatServer } from "./socket.js";
 import { setChatServer } from "./realtime.js";
 
@@ -69,6 +70,7 @@ export function createChatApp(allowedOrigins = DEFAULT_ALLOWED_ORIGINS): ChatApp
 	app.use("/api/messages", messageRoutes);
 	app.use("/api/groups", groupRoutes);
 	app.use("/api/friends", friendRoutes);
+	app.use("/api/forum", forumRoutes);
 
 	// Error handling
 	app.use(notFound);

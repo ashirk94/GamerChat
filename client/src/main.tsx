@@ -20,6 +20,8 @@ import FriendsPage from "./pages/FriendsPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import UserProfilePage from "./pages/UserProfilePage";
+import ForumPage from "./pages/ForumPage";
+import ForumPostPage from "./pages/ForumPostPage";
 import GroupDetailsPage from "./pages/GroupDetailsPage";
 import ErrorPage from "./pages/ErrorPage";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -62,6 +64,22 @@ const router = createBrowserRouter(
 				element={
 					<ProtectedRoute>
 						<FriendsPage />
+					</ProtectedRoute>
+				}
+			/>
+			<Route
+				path="/forum"
+				element={
+					<ProtectedRoute>
+						<ForumPage />
+					</ProtectedRoute>
+				}
+			/>
+			<Route
+				path="/forum/:postId"
+				element={
+					<ProtectedRoute>
+						<ForumPostPage />
 					</ProtectedRoute>
 				}
 			/>

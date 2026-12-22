@@ -4,15 +4,24 @@ A real-time chat app for gamers: direct messages, group chats, and user profiles
 
 Created by Alan Shirk and Joseph Gafron.
 
+![Direct message conversation in GamerChat](docs/chat.png)
+
+![Friends page with a pending request](docs/friends.png)
+
+![Forum threads filtered by category, skill level, and game type](docs/forum.png)
+
+![Forum players grouped by skill level](docs/players.png)
+
 ## Features
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
 - **Password reset:** "Forgot password?" emails a single-use link that expires after an hour. Resetting signs you out everywhere.
 - **Friends:** send, accept, decline, and cancel friend requests, see your friends list, and message a friend in one click. New requests and acceptances show up live, with a count of waiting requests in the navigation bar.
+- **Forum:** a place to find people to play with and talk about games. Post in Looking for Group, Game Talk, or General, tag posts with a game, a skill level, and the types of games involved, and filter or search by any of them. The Players tab groups everyone under their skill level and can be filtered by the kinds of games they play. Reply to threads and delete your own posts and replies.
 - **Direct messages:** chat with your friends; messages arrive live without refreshing. You can only message friends, though old conversations stay readable after unfriending.
 - **Group chats:** create a group with your friends and chat with everyone in it. The group page lists members; any member can add their friends, the owner can rename the group and remove members, and anyone can leave (ownership passes on, and the last member to leave deletes the group).
 - **Public profiles:** every user has a profile page at `/u/<name>` with friend actions. Your visibility setting decides who sees your full name, bio, and location: everyone (Public), friends (Friends Only), or nobody (Private). Email and phone are never shown.
-- **Your profile:** edit your display name, contact details, bio, visibility, and profile picture. Renaming keeps your message history and friendships.
+- **Your profile:** edit your display name, contact details, bio, visibility, profile picture, skill level, and the types of games you play (these show up in the forum; private profiles are left out of the Players tab). Renaming keeps your message history and friendships.
 - **Delete a chat:** hide a direct or group conversation's history for yourself; the other participants keep theirs.
 
 ## Quick start (demo mode)
@@ -25,7 +34,7 @@ npm install --prefix client
 npm run demo
 ```
 
-This starts the API server against a throwaway in-memory MongoDB, then opens the app at http://localhost:3000. The first run downloads a MongoDB binary, which can take a minute.
+This starts the API server against a throwaway in-memory MongoDB and the client. Open http://localhost:3000 in your browser. The first run downloads a MongoDB binary, which can take a minute.
 
 Log in with password `password123` as any of these demo users:
 
@@ -85,12 +94,11 @@ The server refuses to start if `DB_CONNECTION` or `JWT_SECRET` is missing, or if
 ## Production
 
 ```sh
-npm run build:server            # compiles the server to server/dist
-npm run build --prefix client   # type-checks and builds the client to client/dist
+npm run build                  # compiles the server to server/dist and builds the client to client/dist
 NODE_ENV=production npm start   # run from the repository root
 ```
 
-In production a single Express server serves the built client, the REST API, and Socket.IO on the same origin, so no CORS setup is needed. The login cookie is marked `Secure`, so serve the app over HTTPS. On Heroku, the `heroku-postbuild` script runs both builds automatically.
+In production a single Express server serves the built client, the REST API, and Socket.IO on the same origin, so no CORS setup is needed. The login cookie is marked `Secure`, so serve the app over HTTPS. On Heroku, the `heroku-postbuild` script runs the build automatically.
 
 ## Scripts
 
@@ -98,16 +106,17 @@ Run these from the repository root.
 
 | Script                         | What it does |
 | ------------------------------ | ------------ |
-| `npm run demo`                 | Server with an in-memory demo database, plus the client |
-| `npm run dev`                  | Server (restarts on changes) plus the client, using your `.env` |
+| `npm run demo`                 | Server with an in-memory demo database (seeded users, friends, messages), plus the client |
+| `npm run dev`                  | Server (restarts on changes) plus the client, using your `.env` and a real MongoDB |
+| `npm run server:demo`          | Only the demo API server |
 | `npm run server`               | Only the API server, restarting on changes |
 | `npm run client`               | Only the client dev server |
+| `npm run build`                | Compile the server and build the client for production |
+| `npm start`                    | Run the compiled production server |
 | `npm test`                     | All tests (`npm run test:server` or `npm run test:client` runs one side) |
 | `npm run test:coverage`        | All tests with a coverage report in `coverage/` |
 | `npm run typecheck`            | TypeScript checks for the server and client |
 | `npm run lint --prefix client` | ESLint for the client |
-| `npm run build:server`         | Compile the server for production |
-| `npm start`                    | Run the compiled server |
 
 ## How it works
 
