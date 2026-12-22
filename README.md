@@ -1,5 +1,7 @@
 # GamerChat
 
+[![CI](https://github.com/ashirk94/GamerChat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ashirk94/GamerChat/actions/workflows/ci.yml)
+
 A real-time chat app for gamers: direct messages, group chats, and user profiles, built with React and TypeScript on the front end and Node.js, Express, Socket.IO, and MongoDB on the back end.
 
 Created by Alan Shirk and Joseph Gafron.
