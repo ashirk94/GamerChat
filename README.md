@@ -4,6 +4,10 @@ A real-time chat app for gamers: direct messages, group chats, and user profiles
 
 Created by Alan Shirk and Joseph Gafron.
 
+![Direct message conversation in GamerChat](docs/chat.png)
+
+![Friends page with a pending request](docs/friends.png)
+
 ## Features
 
 - **Accounts:** register, log in, and log out. Sessions use an httpOnly JWT cookie.
@@ -25,7 +29,7 @@ npm install --prefix client
 npm run demo
 ```
 
-This starts the API server against a throwaway in-memory MongoDB, then opens the app at http://localhost:3000. The first run downloads a MongoDB binary, which can take a minute.
+This starts the API server against a throwaway in-memory MongoDB and the client. Open http://localhost:3000 in your browser. The first run downloads a MongoDB binary, which can take a minute.
 
 Log in with password `password123` as any of these demo users:
 
@@ -85,12 +89,11 @@ The server refuses to start if `DB_CONNECTION` or `JWT_SECRET` is missing, or if
 ## Production
 
 ```sh
-npm run build:server            # compiles the server to server/dist
-npm run build --prefix client   # type-checks and builds the client to client/dist
+npm run build                  # compiles the server to server/dist and builds the client to client/dist
 NODE_ENV=production npm start   # run from the repository root
 ```
 
-In production a single Express server serves the built client, the REST API, and Socket.IO on the same origin, so no CORS setup is needed. The login cookie is marked `Secure`, so serve the app over HTTPS. On Heroku, the `heroku-postbuild` script runs both builds automatically.
+In production a single Express server serves the built client, the REST API, and Socket.IO on the same origin, so no CORS setup is needed. The login cookie is marked `Secure`, so serve the app over HTTPS. On Heroku, the `heroku-postbuild` script runs the build automatically.
 
 ## Scripts
 
@@ -98,16 +101,17 @@ Run these from the repository root.
 
 | Script                         | What it does |
 | ------------------------------ | ------------ |
-| `npm run demo`                 | Server with an in-memory demo database, plus the client |
-| `npm run dev`                  | Server (restarts on changes) plus the client, using your `.env` |
+| `npm run demo`                 | Server with an in-memory demo database (seeded users, friends, messages), plus the client |
+| `npm run dev`                  | Server (restarts on changes) plus the client, using your `.env` and a real MongoDB |
+| `npm run server:demo`          | Only the demo API server |
 | `npm run server`               | Only the API server, restarting on changes |
 | `npm run client`               | Only the client dev server |
+| `npm run build`                | Compile the server and build the client for production |
+| `npm start`                    | Run the compiled production server |
 | `npm test`                     | All tests (`npm run test:server` or `npm run test:client` runs one side) |
 | `npm run test:coverage`        | All tests with a coverage report in `coverage/` |
 | `npm run typecheck`            | TypeScript checks for the server and client |
 | `npm run lint --prefix client` | ESLint for the client |
-| `npm run build:server`         | Compile the server for production |
-| `npm start`                    | Run the compiled server |
 
 ## How it works
 

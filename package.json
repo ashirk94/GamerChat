@@ -1,7 +1,8 @@
 {
 	"name": "gamerchat",
 	"version": "1.0.0",
-	"description": "CS 314 Project",
+	"private": true,
+	"description": "GamerChat: a real-time chat app for gamers with direct messages, group chats, friend requests and profiles. React, TypeScript, Express, Socket.IO and MongoDB, with a one-command demo mode.",
 	"scripts": {
 		"start": "node server/dist/server.js",
 		"server": "tsx watch server/server.ts",
@@ -14,13 +15,12 @@
 		"test:server": "jest --selectProjects server",
 		"test:watch": "jest --watch",
 		"test:coverage": "jest --coverage",
-		"heroku-postbuild": "npm run build:server && cd client && npm install && npm run build",
-		"clean-install": "rm -rf node_modules && rm -rf client/node_modules && rm package-lock.json && rm client/package-lock.json && npm install && cd client && npm install",
+		"heroku-postbuild": "npm run build",
+		"build": "npm run build:server && npm run build --prefix client",
 		"build:server": "tsc -p server/tsconfig.build.json",
 		"typecheck": "tsc --noEmit -p server && tsc --noEmit -p client && tsc --noEmit -p client/tsconfig.node.json"
 	},
 	"author": "",
-	"license": "ISC",
 	"devDependencies": {
 		"@babel/preset-env": "^7.24.6",
 		"@babel/preset-react": "^7.24.6",

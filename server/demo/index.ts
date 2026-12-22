@@ -41,7 +41,7 @@ const { seedDemoData, DEMO_USERS, DEMO_PASSWORD, DEMO_GROUP } = await import("./
 await seedDemoData();
 
 console.log(`
-[demo] Seeded demo data. Log in at http://localhost:3000 with password "${DEMO_PASSWORD}":
+[demo] Seeded demo data. Open http://localhost:3000 and log in with password "${DEMO_PASSWORD}":
 ${DEMO_USERS.map((u) => `         ${u.displayName.padEnd(6)} ${u.email}`).join("\n")}
 
 [demo] Things to try:
